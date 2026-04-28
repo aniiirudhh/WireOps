@@ -1,0 +1,37 @@
+{
+  "name": "wireops",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.30.3",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "preinstall": "npx only-allow pnpm",
+    "dev": "turbo run dev --parallel",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "clean": "turbo run clean && rimraf node_modules .turbo .pnpm-store",
+    "seed:scenarios": "node ./scripts/seed-scenarios.mjs",
+    "validate:scenarios": "node ./scripts/validate-scenarios.mjs",
+    "cf:login": "pnpm dlx wrangler@latest login",
+    "deploy:web": "bash ./scripts/deploy-web.sh",
+    "deploy:cloudflare": "pnpm --filter web build && pnpm dlx wrangler@latest pages deploy apps/web/dist --project-name wireops",
+    "deploy:demo": "turbo run build --filter=web && pnpm dlx wrangler@latest pages deploy apps/web/dist --project-name wireops",
+    "deploy:storybook": "turbo run build --filter=storybook && pnpm dlx wrangler@latest pages deploy apps/storybook/storybook-static --project-name wireops-storybook"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.98.0"
+  },
+  "devDependencies": {
+    "only-allow": "1.2.1",
+    "rimraf": "6.1.0",
+    "turbo": "2.8.13",
+    "typescript": "5.9.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild"]
+  }
+}

@@ -1,0 +1,192 @@
+import { memo, useCallback } from "react";
+import { motion } from "framer-motion";
+import {
+  CheckCircle2,
+  ExternalLink,
+  Share2,
+  Building2,
+  Scale,
+  ArrowRight,
+  BookOpen,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { ScenarioIntegration } from "@wireops/scenarios";
+
+interface DebriefPanelProps {
+  integration: ScenarioIntegration;
+  scenarioTitle: string;
+  xpEarned: number;
+  totalXp: number;
+  level: string;
+  username: string | null;
+  shareUrl: string;
+  onNextScenario?: (() => void) | undefined;
+  onBackToPicker: () => void;
+}
+
+function buildShareText(scenarioTitle: string, xpEarned: number, level: string): string {
+  return `Just completed "${scenarioTitle}" on WireOps — earned ${xpEarned} XP (Level: ${level}). Practice cloud architecture, Kubernetes, DevOps, and AI/ML simulations.`;
+}
+
+export const DebriefPanel = memo(function DebriefPanel({
+  integration,
+  scenarioTitle,
+  xpEarned,
+  totalXp,
+  level,
+  username,
+  shareUrl,
+  onNextScenario,
+  onBackToPicker,
+}: DebriefPanelProps) {
+  const shareText = buildShareText(scenarioTitle, xpEarned, level);
+
+  const handleShareLinkedIn = useCallback(() => {
+    const url = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}&summary=${encodeURIComponent(shareText)}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+  }, [shareUrl, shareText]);
+
+  const handleShareX = useCallback(() => {
+    const url = `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+  }, [shareUrl, shareText]);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.97, y: 8 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      transition={{ duration: 0.22, ease: "easeOut" }}
+      className="h-[70vh] overflow-y-auto rounded-2xl border border-border bg-card/95 p-6 shadow-xl backdrop-blur-md"
+    >
+      {/* Completion header */}
+      <div className="mb-5 flex items-center gap-3">
+        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-emerald-400/30 bg-emerald-500/10">
+          <CheckCircle2 className="h-6 w-6 text-emerald-400" aria-hidden="true" />
+        </div>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
+            Scenario Complete
+          </p>
+          <h2 className="text-lg font-semibold leading-tight">{scenarioTitle}</h2>
+        </div>
+      </div>
+
+      {/* XP stats */}
+      <div className="mb-5 grid grid-cols-3 gap-3">
+        <div className="rounded-xl border border-border bg-background/60 p-3 text-center">
+          <p className="text-xl font-bold text-sky-300">+{xpEarned}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">XP Earned</p>
+        </div>
+        <div className="rounded-xl border border-border bg-background/60 p-3 text-center">
+          <p className="text-xl font-bold">{totalXp}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Total XP</p>
+        </div>
+        <div className="rounded-xl border border-border bg-background/60 p-3 text-center">
+          <p className="text-sm font-bold leading-tight text-fuchsia-300">{level}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Level</p>
+        </div>
+      </div>
+
+      {username && (
+        <p className="mb-5 text-center text-xs text-muted-foreground">
+          Completed by{" "}
+          <span className="font-medium text-foreground">{username}</span> on WireOps
+        </p>
+      )}
+
+      {/* What You Learned */}
+      <div className="mb-5 space-y-3">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          What You Learned
+        </p>
+
+        <div className="rounded-lg border border-border bg-background/60 px-3 py-2.5">
+          <div className="mb-1 flex items-center gap-1.5">
+            <BookOpen className="h-3.5 w-3.5 text-sky-400" />
+            <span className="text-xs font-semibold text-sky-300">Pattern</span>
+          </div>
+          <p className="text-sm text-foreground/90">{integration.summary}</p>
+        </div>
+
+        {integration.real_world && (
+          <div className="rounded-lg border border-border bg-background/60 px-3 py-2.5">
+            <div className="mb-1 flex items-center gap-1.5">
+              <Building2 className="h-3.5 w-3.5 text-emerald-400" />
+              <span className="text-xs font-semibold text-emerald-300">Real World</span>
+            </div>
+            <p className="text-sm text-foreground/80">{integration.real_world}</p>
+          </div>
+        )}
+
+        {integration.tradeoff && (
+          <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2.5">
+            <div className="mb-1 flex items-center gap-1.5">
+              <Scale className="h-3.5 w-3.5 text-amber-400" />
+              <span className="text-xs font-semibold text-amber-300">Tradeoff</span>
+            </div>
+            <p className="text-sm text-amber-100/80">{integration.tradeoff}</p>
+          </div>
+        )}
+
+        {integration.next_step && (
+          <div className="rounded-lg border border-sky-400/30 bg-sky-500/10 px-3 py-2.5">
+            <div className="mb-1 flex items-center gap-1.5">
+              <ArrowRight className="h-3.5 w-3.5 text-sky-400" />
+              <span className="text-xs font-semibold text-sky-300">Next Step</span>
+            </div>
+            <p className="text-sm text-sky-100/80">{integration.next_step}</p>
+          </div>
+        )}
+      </div>
+
+      {/* Share */}
+      <div className="mb-4 space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Share your achievement
+        </p>
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            className="flex-1 gap-1.5 border-sky-500/40 text-sky-300 hover:bg-sky-500/10"
+            onClick={handleShareLinkedIn}
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            LinkedIn
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="flex-1 gap-1.5 border-slate-400/40 hover:bg-slate-500/10"
+            onClick={handleShareX}
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            Share on X
+          </Button>
+        </div>
+      </div>
+
+      {/* Actions */}
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          className="flex-1"
+          onClick={onBackToPicker}
+        >
+          Back to Scenarios
+        </Button>
+        {onNextScenario && (
+          <Button
+            size="sm"
+            className="flex-1 gap-1.5 bg-sky-600 hover:bg-sky-500 text-white"
+            onClick={onNextScenario}
+          >
+            Next Scenario
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Button>
+        )}
+      </div>
+    </motion.div>
+  );
+});

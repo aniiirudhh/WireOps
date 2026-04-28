@@ -1,0 +1,28 @@
+{
+  "name": "storybook",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "CI=1 STORYBOOK_DISABLE_TELEMETRY=1 storybook dev -p 6006 --no-open",
+    "build": "CI=1 STORYBOOK_DISABLE_TELEMETRY=1 storybook build",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit",
+    "lint": "tsc -p tsconfig.app.json --noEmit",
+    "clean": "rimraf storybook-static"
+  },
+  "dependencies": {
+    "@wireops/core": "workspace:*",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "@storybook/addon-essentials": "8.6.17",
+    "@storybook/react-vite": "8.6.17",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "rimraf": "6.1.0",
+    "storybook": "8.6.17",
+    "typescript": "5.9.3",
+    "vite": "6.4.1"
+  }
+}

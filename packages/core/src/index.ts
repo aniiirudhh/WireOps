@@ -1,0 +1,83 @@
+export { InteractiveCanvas, type InteractiveCanvasProps } from "./components/InteractiveCanvas";
+export { ConfigPanel, type ConfigPanelProps } from "./components/ConfigPanel";
+
+export { EC2Node } from "./components/nodes/EC2Node";
+export { RDSNode } from "./components/nodes/RDSNode";
+export { LBNode } from "./components/nodes/LBNode";
+export { VPCNode } from "./components/nodes/VPCNode";
+export { DatasetFetcherNode } from "./components/nodes/DatasetFetcherNode";
+export { ModelTrainerNode } from "./components/nodes/ModelTrainerNode";
+export { EvaluatorNode } from "./components/nodes/EvaluatorNode";
+export { MLOpsDeployerNode } from "./components/nodes/MLOpsDeployerNode";
+export { MonitorNode } from "./components/nodes/MonitorNode";
+
+export { useAuthStore } from "./stores/useAuthStore";
+export { useProgressStore } from "./stores/useProgressStore";
+export { useCollabStore } from "./stores/useCollabStore";
+export { useScenarioStore, registerScenarios } from "./stores/useScenarioStore";
+export { useSessionStore } from "./stores/useSessionStore";
+export { useAuditStore } from "./stores/useAuditStore";
+
+export { devSimDb, type XPEventRecord, type SessionRecord, type AuditLogRecord, type AuditAction, type SystemLogEntry, type LogLevel } from "./lib/db";
+export { logger } from "./lib/logger";
+
+export {
+  configureSyncAdapter,
+  getActiveSyncAdapter,
+  noopSyncAdapter,
+  type SyncAdapter,
+  type XPEventRemote,
+  type SavedCanvasRemote
+} from "./lib/syncAdapter";
+
+export {
+  INFRA_NODE_TYPES,
+  ROLE_VALUES,
+  XP_LEVELS,
+  isScenarioId,
+  resolveLevelByXp,
+  sanitizeScenePayload,
+  type InfraEdge,
+  type InfraNode,
+  type InfraNodeData,
+  type InfraNodeType,
+  type LevelLabel,
+  type NodeConfig,
+  type ObjectiveContext,
+  type Difficulty,
+  type ObjectiveResolverFn,
+  type ObjectiveResolverFnV2,
+  type ResolvedObjective,
+  type RuntimeInfraNodeData,
+  type SavedCanvasRecord,
+  type ScenarioDefinition,
+  type ScenarioHint,
+  type ScenarioId,
+  type ScenarioObjective,
+  type ScenarioSuccessCriteria,
+  type ScenarioValidationResult,
+  type ScenePayload,
+  type UserRole
+} from "./types/simulation";
+
+export {
+  infraNodeDataSchema,
+  loginPayloadSchema,
+  nodeConfigSchema,
+  saveCanvasSchema,
+  scenarioDefinitionSchema,
+  scenarioHintSchema,
+  scenarioObjectiveSchema,
+  scenarioSuccessCriteriaSchema,
+  scenarioValidationResultSchema,
+  scenePayloadSchema,
+  userRoleSchema,
+  type LoginPayload,
+  type NodeConfigInput
+} from "./schemas/simulationSchemas";
+
+export { sceneMachine } from "./xstate/sceneMachine";
+
+export * from "./utils/nodePerformance";
+
+export { getSupabaseClient, createSupabaseSyncAdapter } from "@wireops/auth";

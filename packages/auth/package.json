@@ -1,0 +1,21 @@
+{
+  "name": "@wireops/auth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "rimraf dist"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.98.0"
+  },
+  "devDependencies": {
+    "rimraf": "6.1.0",
+    "typescript": "5.9.3"
+  }
+}
