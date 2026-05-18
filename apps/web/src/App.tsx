@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
+  configureSyncAdapter,
+  createSupabaseSyncAdapter,
   devSimDb,
+  getSupabaseClient,
   resolveLevelByXp,
   useAuthStore,
   useAuditStore,
@@ -15,6 +18,8 @@ import { NoticeToast } from "@/components/NoticeToast";
 import { AuthChoiceModal } from "@/components/AuthChoiceModal";
 import { AppRouter } from "@/AppRouter";
 import { useAppSetup } from "@/hooks/useAppSetup";
+
+type AuthFlowStage = "idle" | "editing" | "completed";
 
 export default function App() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -33,6 +38,7 @@ export default function App() {
   const loadSession = useSessionStore((state) => state.loadSession);
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authFlowStage, setAuthFlowStage] = useState<AuthFlowStage>("idle");
   const [notice, setNotice] = useState("");
 
   const navigate = useNavigate();
@@ -59,6 +65,8 @@ export default function App() {
     auditRecord({ username: currentUser, action: "logout", details: "" });
     logout();
     clearSession();
+    setAuthFlowStage("idle");
+    setAuthModalOpen(false);
     void navigate("/");
     showNotice("Logged out");
   }, [auditRecord, clearSession, logout, navigate, showNotice]);
@@ -82,25 +90,54 @@ export default function App() {
     void navigate("/admin/analytics");
   }, [navigate]);
 
+  const initializeUserSession = useCallback(async (username: string) => {
+    const existing = await devSimDb.sessions.where("username").equals(username).first();
+    if (existing) {
+      await loadSession(username);
+    } else {
+      await createSession(username);
+    }
+
+    const client = getSupabaseClient();
+    if (client) {
+      configureSyncAdapter(createSupabaseSyncAdapter(client), username);
+    }
+  }, [createSession, loadSession]);
+
+  const handleAuthSaveSuccess = useCallback(async ({ username }: { username: string; role: string }) => {
+    await initializeUserSession(username);
+    setAuthFlowStage("editing");
+    showNotice("Settings saved");
+  }, [initializeUserSession, showNotice]);
+
+  const handleAuthContinue = useCallback(async () => {
+    const { username: currentUsername } = useAuthStore.getState();
+    if (!currentUsername) return;
+    await initializeUserSession(currentUsername);
+    setAuthFlowStage("completed");
+    setAuthModalOpen(false);
+    void navigate("/scenarios");
+  }, [initializeUserSession, navigate]);
+
+  const handleOpenAuthFlow = useCallback(() => {
+    setAuthFlowStage("editing");
+    setAuthModalOpen(true);
+  }, []);
+
+  const handleCloseAuthFlow = useCallback(() => {
+    setAuthModalOpen(false);
+    setAuthFlowStage((prev) => (prev === "completed" ? prev : "idle"));
+  }, []);
+
   const inCanvas = location.pathname.startsWith("/canvas") && isAuthenticated;
 
   return (
     <div className="min-h-screen">
       <AuthChoiceModal
         open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        onSuccess={() => {
-          setAuthModalOpen(false);
-          const { username: uname } = useAuthStore.getState();
-          void devSimDb.sessions.where("username").equals(uname).first().then(async (existing) => {
-            if (existing) {
-              await loadSession(uname);
-            } else {
-              await createSession(uname);
-            }
-            void navigate("/scenarios");
-          });
-        }}
+        onClose={handleCloseAuthFlow}
+        onSaveSuccess={handleAuthSaveSuccess}
+        onContinue={handleAuthContinue}
       />
 
       <AppHeader
@@ -111,7 +148,7 @@ export default function App() {
         badgeLevel={badgeLevel}
         onShare={() => void handleShare()}
         onLogout={handleLogout}
-        onStartLearning={() => setAuthModalOpen(true)}
+        onStartLearning={handleOpenAuthFlow}
         {...(role === "Admin" && { onNavigateAdmin: handleNavigateAdmin })}
         {...(inCanvas && { xp, level, onBackToScenarios: () => void navigate("/scenarios") })}
       />
@@ -119,7 +156,10 @@ export default function App() {
       <MobileBanner />
       <NoticeToast message={notice} />
 
-      <AppRouter onGetStarted={() => setAuthModalOpen(true)} />
+      <AppRouter
+        onGetStarted={handleOpenAuthFlow}
+        canRedirectAuthenticated={authFlowStage === "completed" && !authModalOpen}
+      />
     </div>
   );
 }

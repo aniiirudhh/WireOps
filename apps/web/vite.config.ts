@@ -6,9 +6,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const basePath = process.env["VITE_BASE_PATH"] ?? "/";
 
 export default defineConfig({
-  base: "/",
+  base: basePath,
   plugins: [
     react(),
     tailwindcss(),

@@ -9,12 +9,12 @@ export const dockerK8sScenarios: ScenarioCard[] = [
     xpReward: 150,
     category: "docker-k8s",
     objectives: [
-      { id: "docker-service-path", label: "Create a container-ready service path from ingress to runtime." },
-      { id: "docker-persistence", label: "Keep persistent data attached while shipping the rollout." }
+      { id: "docker-service-path", label: "Create the runtime path from ingress into the container host" },
+      { id: "docker-persistence", label: "Keep state outside the container lifecycle so the rollout does not lose data" }
     ],
     hints: [
-      { id: "dockerized-service-rollout-hint-1", text: "Model the Docker host as compute and keep ingress explicit." },
-      { id: "dockerized-service-rollout-hint-2", text: "Treat the database as a dependency that survives app restarts." }
+      { id: "dockerized-service-rollout-hint-1", text: "The container host is where the packaged app actually runs. Traffic still needs a clear ingress path before it reaches that runtime." },
+      { id: "dockerized-service-rollout-hint-2", text: "Containers are replaceable. Persistent state has to live outside the rollout unit or every redeploy becomes a data-loss event." }
     ],
     successCriteria: {
       requiredNodeTypes: ["vpc", "lb", "ec2", "rds"],
@@ -27,6 +27,29 @@ export const dockerK8sScenarios: ScenarioCard[] = [
       "docker-service-path": ctx.hasRequiredNodeTypes && ctx.connectionCoverage >= 0.75,
       "docker-persistence": ctx.hasRds && ctx.totalCost <= 1500
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Your team has a working monolith on a VM, but now it needs to ship the service as a containerized workload without losing the database every time the app is restarted or redeployed.",
+      role: "You're the platform engineer turning a simple service into a containerized deployment path that the team can actually ship safely.",
+      constraint: "The rollout must keep ingress explicit, package the runtime cleanly, and treat storage as something that survives container replacement.",
+      question: "How do you wire the service so traffic reaches the container host correctly while persistent data remains outside the replaceable app runtime?"
+    },
+    activation: {
+      prior_knowledge: "You should know that containers are meant to be disposable runtime units, and that production traffic still needs a clear entry point and a separate persistence strategy.",
+      mental_model: "Think of the container like a replaceable appliance: the power outlet and front door stay put, and the pantry is not stored inside the appliance itself.",
+      misconception_warning: "Common mistake: treating the container like a tiny VM that should also own the durable application state. That works until the first restart or redeploy."
+    },
+    demonstration: {
+      type: "before_state",
+      content: "Broken setup: users hit a single host directly, the app process and its state live together, and every rollout is risky because the runtime and the data are tangled. Containerizing the app without separating persistence just repackages the old problem.",
+      caption: "The goal is not just 'put it in a container.' The goal is a clean ingress-to-runtime path plus storage that outlives the container."
+    },
+    integration: {
+      summary: "You converted a basic service into a container-friendly architecture with a clear ingress path and persistence that survives runtime replacement.",
+      real_world: "This is the first habit teams need when moving from pets-on-VMs to containerized delivery. Most early container failures come from shipping apps correctly but handling state incorrectly.",
+      tradeoff: "Containerizing the app makes rollout and replacement easier, but it forces you to be explicit about where state lives and how traffic enters the system.",
+      next_step: "Once one service can be containerized safely, learn how Docker networking choices affect where and how containers communicate in Classify Docker Networking Modes.",
+      connects_to: ["classify-docker-networking"]
+    },
     scene: {
       nodes: [
         {
@@ -84,12 +107,12 @@ export const dockerK8sScenarios: ScenarioCard[] = [
     xpReward: 250,
     category: "docker-k8s",
     objectives: [
-      { id: "k8s-scale-path", label: "Create a horizontally scalable service path behind ingress." },
-      { id: "k8s-observability", label: "Add monitoring so scaling decisions can be validated." }
+      { id: "k8s-scale-path", label: "Create a traffic path that can fan out across multiple workload replicas" },
+      { id: "k8s-observability", label: "Place scaling signals where operators can validate whether the workload should expand or contract" }
     ],
     hints: [
-      { id: "kubernetes-horizontal-scaling-hint-1", text: "Use the compute layer as the worker pool abstraction." },
-      { id: "kubernetes-horizontal-scaling-hint-2", text: "Observability should sit close to the runtime path, not outside it." }
+      { id: "kubernetes-horizontal-scaling-hint-1", text: "Horizontal scaling only works if traffic can be spread across more than one worker. Design the path so adding replicas changes real capacity, not just the diagram." },
+      { id: "kubernetes-horizontal-scaling-hint-2", text: "Autoscaling without feedback is guesswork. Put monitoring close enough to the workload path that latency and pressure can actually be observed." }
     ],
     successCriteria: {
       requiredNodeTypes: ["vpc", "lb", "ec2", "monitor"],
@@ -102,6 +125,29 @@ export const dockerK8sScenarios: ScenarioCard[] = [
       "k8s-scale-path": ctx.hasRequiredNodeTypes && ctx.ec2Count >= 2,
       "k8s-observability": ctx.hasMonitor && ctx.uptime >= 99
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Your Kubernetes service works at steady load, but every product launch turns it into a scramble. The team can add replicas manually, yet they have not built a clear architecture for distributing traffic and validating whether scaling is helping.",
+      role: "You're the SRE designing a horizontally scalable service path before the next traffic surge.",
+      constraint: "The architecture must support multiple workers behind ingress and include observable signals so scaling can be judged rather than guessed.",
+      question: "How do you wire ingress, worker capacity, and observability so the system can scale out safely when traffic climbs?"
+    },
+    activation: {
+      prior_knowledge: "You should know that horizontal scaling means adding more workload replicas, and that scaling decisions only make sense when you can see utilization and user-facing symptoms.",
+      mental_model: "Think of ingress as the dispatcher, workers as the service lanes, and observability as the dashboard that tells you whether opening more lanes actually reduced the line.",
+      misconception_warning: "Common mistake: assuming more replicas automatically improve the user experience. If traffic is not distributed correctly or the bottleneck is somewhere else, extra replicas only add cost."
+    },
+    demonstration: {
+      type: "before_state",
+      content: "Current pain: one ingress path feeds a limited worker pool, and the team reacts to incidents by adding capacity without clear telemetry. Sometimes latency drops, sometimes it does not, because the architecture has no explicit scaling feedback loop.",
+      caption: "A scalable Kubernetes path needs both horizontal fan-out and clear runtime signals."
+    },
+    integration: {
+      summary: "You designed the core shape of a horizontally scalable Kubernetes service: ingress that can distribute load, a worker pool that can expand, and observability that explains whether scaling is working.",
+      real_world: "This is the architectural foundation behind HPAs, service SLO tuning, and many production autoscaling policies. Teams that skip the feedback layer often scale blindly and still miss performance goals.",
+      tradeoff: "More workers and more telemetry improve resilience and decision quality, but they also cost more and add operational surface area.",
+      next_step: "Once one cluster scales well, step up to the advanced problem of coordinating traffic and state across multiple clusters in Multi-Cluster Federation.",
+      connects_to: ["multi-cluster-federation"]
+    },
     scene: {
       nodes: [
         {
@@ -162,12 +208,12 @@ export const dockerK8sScenarios: ScenarioCard[] = [
     xpReward: 185,
     category: "docker-k8s",
     objectives: [
-      { id: "kcs-ingress", label: "Wire K8s ingress to config and app" },
-      { id: "kcs-secrets", label: "Connect config and app to secrets backend" }
+      { id: "kcs-ingress", label: "Route ingress to both the application path and the configuration path it depends on" },
+      { id: "kcs-secrets", label: "Keep configuration and application runtime connected to the secrets source instead of hardcoding credentials" }
     ],
     hints: [
-      { id: "kubernetes-config-secrets-hint-1", text: "Route from ingress to both config server and app pod." },
-      { id: "kubernetes-config-secrets-hint-2", text: "Both config and app must connect to the secrets backend (RDS)." }
+      { id: "kubernetes-config-secrets-hint-1", text: "The app path is not enough on its own. If configuration is part of startup or runtime behavior, ingress and service routing need to respect that dependency chain." },
+      { id: "kubernetes-config-secrets-hint-2", text: "Secrets should be sourced from a managed backend, not duplicated into every workload by hand. Wire the trust path, not just the request path." }
     ],
     successCriteria: {
       requiredNodeTypes: ["vpc", "lb", "ec2", "rds"],
@@ -180,6 +226,29 @@ export const dockerK8sScenarios: ScenarioCard[] = [
       "kcs-ingress": ctx.hasRequiredNodeTypes && ctx.connectionCoverage >= 0.70,
       "kcs-secrets": ctx.hasRds && ctx.connectionCoverage >= 0.78
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "A team has containerized its app, but configuration and secrets handling is still sloppy. Some values are baked into images, some are copied manually into manifests, and no one can explain the dependency path when a secret rotates.",
+      role: "You're the platform engineer cleaning up how app config and sensitive data flow through a Kubernetes deployment.",
+      constraint: "The service must route traffic correctly, but it also has to retrieve configuration and secrets through explicit, auditable paths rather than hidden environment drift.",
+      question: "How do you wire ingress, configuration, application runtime, and secret storage so the app can start and run safely?"
+    },
+    activation: {
+      prior_knowledge: "You should know that configuration and secrets are not the same thing, and that Kubernetes apps often depend on both before they can serve traffic correctly.",
+      mental_model: "Think of config as the instructions binder and secrets as the vault key. The app needs both, but they should not be stored or distributed the same way.",
+      misconception_warning: "Common mistake: treating secrets as just another config file. Sensitive data needs a stronger source-of-truth path and a clearer trust boundary."
+    },
+    demonstration: {
+      type: "before_state",
+      content: "Messy setup: the app can receive traffic, but configuration is scattered and secrets are embedded in too many places. A password rotation would require manual edits across the stack, which is exactly the failure mode the architecture should prevent.",
+      caption: "A secure Kubernetes app is not just reachable. Its configuration and secret dependencies are explicit and controlled."
+    },
+    integration: {
+      summary: "You mapped the control path for config and secrets alongside the request path, which is a big step from 'the app runs' to 'the app is operable and secure.'",
+      real_world: "Most platform teams eventually discover that bad config and secret handling causes more outages than the ingress layer itself. Clean dependency paths make rotations, restarts, and audits much easier.",
+      tradeoff: "Separating config and secrets properly adds components and discipline, but it drastically reduces drift, manual edits, and dangerous credential sprawl.",
+      next_step: "After understanding object roles and dependency paths, tune the actual workload resource boundaries in Configure Kubernetes Resources.",
+      connects_to: ["configure-k8s-resources"]
+    },
     scene: {
       nodes: [
         {
@@ -249,13 +318,13 @@ export const dockerK8sScenarios: ScenarioCard[] = [
     xpReward: 265,
     category: "docker-k8s",
     objectives: [
-      { id: "mcf-federate", label: "Route both clusters through federation ingress" },
-      { id: "mcf-shared-state", label: "Connect both clusters to shared state store" },
-      { id: "mcf-observe", label: "Attach cross-cluster monitor" }
+      { id: "mcf-federate", label: "Route both clusters through a shared federation entry layer" },
+      { id: "mcf-shared-state", label: "Keep both clusters attached to the same state authority" },
+      { id: "mcf-observe", label: "Place monitoring where operators can see cross-cluster health instead of isolated node signals" }
     ],
     hints: [
-      { id: "multi-cluster-federation-hint-1", text: "Federation ingress must route to both cluster EC2 nodes." },
-      { id: "multi-cluster-federation-hint-2", text: "Both clusters share the same RDS state store." }
+      { id: "multi-cluster-federation-hint-1", text: "Federation only helps if the ingress layer can actually hand traffic to more than one cluster. Do not leave one cluster visually present but operationally disconnected." },
+      { id: "multi-cluster-federation-hint-2", text: "Cross-cluster architectures fall apart if every cluster invents its own truth. Shared state and shared health visibility are what make federation coherent." }
     ],
     successCriteria: {
       requiredNodeTypes: ["vpc", "lb", "ec2", "rds", "monitor"],
@@ -269,6 +338,29 @@ export const dockerK8sScenarios: ScenarioCard[] = [
       "mcf-shared-state": ctx.hasRds && ctx.connectionCoverage >= 0.78,
       "mcf-observe": ctx.hasMonitor && ctx.connectionCoverage >= 0.82
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Your primary cluster can no longer carry the reliability target alone. Leadership wants a multi-cluster design that can keep serving traffic if one cluster degrades, but the current diagrams treat the second cluster like a backup doodle instead of an actively coordinated peer.",
+      role: "You're the platform architect turning a single-cluster platform into a federated multi-cluster system.",
+      constraint: "Traffic must reach both clusters through a coherent ingress path, state cannot diverge between them, and operators need visibility across the whole federation rather than per-cluster blind spots.",
+      question: "How do you wire two clusters into one usable system instead of two adjacent islands?"
+    },
+    activation: {
+      prior_knowledge: "You should know that multi-cluster systems add resilience only if routing, state, and observability are coordinated across the boundary. Simply having two clusters is not the same thing as federating them.",
+      mental_model: "Think of federation like running two airport terminals under one control tower. Passengers need a shared entry system, planes need a shared source of schedule truth, and operators need one board that shows the whole airport, not just one terminal.",
+      misconception_warning: "Common mistake: treating the second cluster as a passive copy while still calling the system federated. Without shared routing and shared operating context, it is just a spare environment."
+    },
+    demonstration: {
+      type: "before_state",
+      content: "Half-finished design: a second cluster exists, but ingress still favors one side, the data path is ambiguous, and health visibility is fragmented. In a real incident that means traffic shifts slowly, state consistency becomes unclear, and operators argue from partial information.",
+      caption: "A real federated platform needs cross-cluster routing, shared state authority, and cross-cluster observability."
+    },
+    integration: {
+      summary: "You moved from single-cluster scaling to a federated platform design where traffic, state, and operational insight span multiple clusters intentionally.",
+      real_world: "This is the kind of thinking behind regional resilience strategies, platform failover design, and large Kubernetes estates that cannot tolerate one-cluster assumptions anymore.",
+      tradeoff: "Federation improves resilience and flexibility, but it adds coordination cost, more failure modes, and a much higher bar for observability and state management.",
+      next_step: "After building the advanced system view, loop back to strengthen your Kubernetes vocabulary and object model if any layer still feels fuzzy.",
+      connects_to: ["kubernetes-concepts-quiz"]
+    },
     scene: {
       nodes: [
         {

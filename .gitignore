@@ -5,6 +5,9 @@ node_modules/
 # Turbo
 .turbo/
 
+# Cloudflare Wrangler
+.wrangler/
+
 # Build outputs
 dist/
 build/
@@ -28,3 +31,6 @@ pnpm-debug.log*
 # Dexie / browser exports
 *.sqlite
 *.sqlite3
+
+# Generated graphs / reports
+graphify-out/

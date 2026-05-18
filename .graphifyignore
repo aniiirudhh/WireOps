@@ -8,3 +8,4 @@ coverage/
 *.d.ts
 *.js.map
 *.d.ts.map
+apps/storybook/storybook-static/

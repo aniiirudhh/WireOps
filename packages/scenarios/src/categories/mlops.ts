@@ -193,7 +193,7 @@ export const mlopsScenarios: ScenarioCard[] = [
     ],
     hints: [
       { id: "deploy-and-scale-ml-model-hint-1", text: "A full ML runtime path needs deployment plus post-deploy monitoring." },
-      { id: "deploy-and-scale-ml-model-hint-2", text: "Monitoring drift should unlock retraining bonus logic later." }
+      { id: "deploy-and-scale-ml-model-hint-2", text: "Monitoring drift becomes more effective once the deployment path is fully wired and stable." }
     ],
     successCriteria: {
       requiredNodeTypes: ["mlopsDeployer", "monitor"],

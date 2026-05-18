@@ -4,10 +4,14 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import "./index.css";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { logger } from "@wireops/core";
+import { assertScenarioCatalogReady, logger } from "@wireops/core";
 import "@wireops/scenarios";
 
+assertScenarioCatalogReady();
+
 document.documentElement.classList.add("dark");
+
+const basename = import.meta.env.BASE_URL;
 
 window.addEventListener("error", (event) => {
   logger.error("window.onerror", event.message, { filename: event.filename, lineno: event.lineno, colno: event.colno, stack: event.error?.stack });
@@ -21,7 +25,7 @@ window.addEventListener("unhandledrejection", (event) => {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ErrorBoundary>
-      <BrowserRouter>
+      <BrowserRouter basename={basename}>
         <App />
       </BrowserRouter>
     </ErrorBoundary>

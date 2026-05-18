@@ -4,6 +4,11 @@ export interface CapacityInput {
   cost: number;
 }
 
+export interface NodeCardMetric {
+  value: string | number;
+  label: string;
+}
+
 export function deriveCapacityMetrics(input: CapacityInput) {
   const { cpu, ram, cost } = input;
   const throughputBase = cpu * 13 + Math.sqrt(ram + 1) * 7.5;
@@ -13,6 +18,86 @@ export function deriveCapacityMetrics(input: CapacityInput) {
   const reliability = Number(Math.min(99.9, 70 + cpu * 0.85 + ram * 0.25 - cost * 0.003).toFixed(1));
 
   return { throughput, latency, reliability };
+}
+
+export function deriveNodeCardPrimaryMetric(
+  nodeType: string,
+  config: CapacityInput
+): NodeCardMetric {
+  switch (nodeType) {
+    case "ec2":
+      return { value: `${config.cpu * 200}/s`, label: "Req/s" };
+    case "rds":
+      return { value: `${config.ram * 10}`, label: "Connections" };
+    case "lb":
+      return { value: `${config.cpu * 200}/s`, label: "RPS" };
+    case "vpc":
+      return { value: `${config.cpu}`, label: "Subnets" };
+    case "lambda":
+      return { value: `${config.cpu * 100}/s`, label: "Invoc/s" };
+    case "s3":
+      return { value: `${config.cpu * 1000}/s`, label: "Req/s" };
+    case "redis":
+      return { value: `${config.ram * 3}%`, label: "Hit Rate" };
+    case "apigateway":
+      return { value: `${config.cpu * 500}/s`, label: "RPS" };
+    case "cloudfront":
+      return { value: `${config.cpu * 3}`, label: "Edge PoPs" };
+    default:
+      return {
+        value: `${Math.round(deriveCapacityMetrics(config).throughput)}`,
+        label: "Throughput"
+      };
+  }
+}
+
+export function deriveNodeCardSecondaryMetrics(
+  nodeType: string,
+  config: CapacityInput
+): NodeCardMetric[] {
+  switch (nodeType) {
+    case "ec2":
+      return [{ label: "RAM", value: config.ram }, { label: "Cost", value: `$${config.cost}` }];
+    case "vpc":
+      return [{ label: "Routes", value: config.ram }, { label: "Cost", value: `$${config.cost}` }];
+    case "lb":
+      return [
+        { label: "Algorithm", value: config.cost < 80 ? "RR" : config.cost < 150 ? "LC" : "IH" },
+        { label: "Checks", value: `${Math.floor(config.ram / 2)}s` }
+      ];
+    case "rds":
+      return [
+        { label: "Storage", value: `${Math.floor(config.cost / 2)} GB` },
+        { label: "Replication", value: config.cpu >= 8 ? "Multi-AZ" : config.cpu >= 4 ? "Read" : "Single" }
+      ];
+    case "lambda":
+      return [
+        { label: "Timeout", value: `${Math.floor(config.ram / 2)}s` },
+        { label: "Cost", value: `$${config.cost}` }
+      ];
+    case "s3":
+      return [
+        { label: "Storage", value: `${Math.floor(config.cost / 2)} GB` },
+        { label: "Cost", value: `$${config.cost}` }
+      ];
+    case "redis":
+      return [
+        { label: "Max Mem", value: `${Math.floor(config.cost / 4)} GB` },
+        { label: "Cost", value: `$${config.cost}` }
+      ];
+    case "apigateway":
+      return [
+        { label: "Auth", value: config.cost < 80 ? "Key" : config.cost < 150 ? "JWT" : "mTLS" },
+        { label: "Cost", value: `$${config.cost}` }
+      ];
+    case "cloudfront":
+      return [
+        { label: "Cache Hit", value: `${config.ram * 5}%` },
+        { label: "Cost", value: `$${config.cost}` }
+      ];
+    default:
+      return [{ label: "RAM", value: config.ram }, { label: "Cost", value: `$${config.cost}` }];
+  }
 }
 
 export function deriveDatasetMetrics(fetchLimit: number, validationRulesCount: number) {

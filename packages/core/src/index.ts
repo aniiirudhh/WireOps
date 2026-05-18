@@ -14,7 +14,11 @@ export { MonitorNode } from "./components/nodes/MonitorNode";
 export { useAuthStore } from "./stores/useAuthStore";
 export { useProgressStore } from "./stores/useProgressStore";
 export { useCollabStore } from "./stores/useCollabStore";
-export { useScenarioStore, registerScenarios } from "./stores/useScenarioStore";
+export {
+  useScenarioStore,
+  registerScenarios,
+  assertScenarioCatalogReady
+} from "./stores/useScenarioStore";
 export { useSessionStore } from "./stores/useSessionStore";
 export { useAuditStore } from "./stores/useAuditStore";
 

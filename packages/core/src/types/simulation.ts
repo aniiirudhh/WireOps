@@ -24,12 +24,13 @@ export type InfraNodeType = (typeof INFRA_NODE_TYPES)[number];
 export const SCENARIO_MODALITIES = ["canvas", "slider", "dnd", "quiz"] as const;
 export type ScenarioModality = (typeof SCENARIO_MODALITIES)[number];
 
-// Dynamic registry — populated at module load time by registerScenarios().
-// No manual list needed: adding a scenario to a category file is sufficient.
 const _registeredScenarioIds: Set<string> = new Set();
 
-export function _registerScenarioId(id: string): void {
-  _registeredScenarioIds.add(id);
+export function registerScenarioIds(ids: string[]): void {
+  _registeredScenarioIds.clear();
+  for (const id of ids) {
+    _registeredScenarioIds.add(id);
+  }
 }
 
 export type ScenarioId = string;
@@ -99,7 +100,7 @@ export interface ScenarioSuccessCriteria {
   minimumConnectionCoverage?: number;
   requiresDeployment?: boolean;
   requiredNodeTypes?: InfraNodeType[];
-  // Structural criteria (new — evaluated by updated validation in future tasks)
+  // Structural and non-canvas criteria supported by scenario-specific validation flows.
   requiredEdges?: Array<{ from: string; to: string }>;
   requiredNodes?: Array<{ type: string; zone?: string }>;
   sliderRanges?: Record<string, { min: number; max: number }>;
@@ -111,6 +112,7 @@ export interface ScenarioSuccessCriteria {
 export interface ScenarioDefinition {
   id: ScenarioId;
   title: string;
+  xpReward: number;
   objectives: ScenarioObjective[];
   hints: ScenarioHint[];
   successCriteria: ScenarioSuccessCriteria;

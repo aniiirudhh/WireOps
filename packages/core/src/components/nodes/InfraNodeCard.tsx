@@ -2,17 +2,17 @@ import { memo } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { motion } from "framer-motion";
-import type { InfraNodeType, RuntimeInfraNodeData, NodeConfig } from "../../types/simulation";
-import { deriveCapacityMetrics } from "../../utils/nodePerformance";
+import type { InfraNodeType, RuntimeInfraNodeData } from "../../types/simulation";
+import {
+  deriveCapacityMetrics,
+  deriveNodeCardPrimaryMetric,
+  deriveNodeCardSecondaryMetrics,
+  type NodeCardMetric
+} from "../../utils/nodePerformance";
 
 interface InfraNodeCardProps extends NodeProps {
   icon: LucideIcon;
   nodeType: InfraNodeType;
-}
-
-interface StatChip {
-  label: string;
-  value: string | number;
 }
 
 const HANDLE_COLOR_MAP: Record<InfraNodeType, string> = {
@@ -49,45 +49,6 @@ const CATEGORY_ACCENT_MAP: Record<InfraNodeType, string> = {
   mlopsDeployer: "bg-gradient-to-br from-fuchsia-500/20 to-fuchsia-500/10"
 };
 
-function resolvePrimaryMetric(nodeType: InfraNodeType, config: NodeConfig): { value: string; label: string } {
-  switch (nodeType) {
-    case "ec2": return { value: `${config.cpu * 200}/s`, label: "Req/s" };
-    case "rds": return { value: `${config.ram * 10}`, label: "Connections" };
-    case "lb": return { value: `${config.cpu * 200}/s`, label: "RPS" };
-    case "vpc": return { value: `${config.cpu}`, label: "Subnets" };
-    case "lambda": return { value: `${config.cpu * 100}/s`, label: "Invoc/s" };
-    case "s3": return { value: `${config.cpu * 1000}/s`, label: "Req/s" };
-    case "redis": return { value: `${config.ram * 3}%`, label: "Hit Rate" };
-    case "apigateway": return { value: `${config.cpu * 500}/s`, label: "RPS" };
-    case "cloudfront": return { value: `${config.cpu * 3}`, label: "Edge PoPs" };
-    default: return { value: `${Math.round(deriveCapacityMetrics(config).throughput)}`, label: "Throughput" };
-  }
-}
-
-function resolveSecondaryChips(nodeType: InfraNodeType, config: NodeConfig): StatChip[] {
-  switch (nodeType) {
-    case "ec2": return [{ label: "RAM", value: config.ram }, { label: "Cost", value: `$${config.cost}` }];
-    case "vpc": return [{ label: "Routes", value: config.ram }, { label: "Cost", value: `$${config.cost}` }];
-    case "lb": return [
-      { label: "Algorithm", value: config.cost < 80 ? "RR" : config.cost < 150 ? "LC" : "IH" },
-      { label: "Checks", value: `${Math.floor(config.ram / 2)}s` }
-    ];
-    case "rds": return [
-      { label: "Storage", value: `${Math.floor(config.cost / 2)} GB` },
-      { label: "Replication", value: config.cpu >= 8 ? "Multi-AZ" : config.cpu >= 4 ? "Read" : "Single" }
-    ];
-    case "lambda": return [{ label: "Timeout", value: `${Math.floor(config.ram / 2)}s` }, { label: "Cost", value: `$${config.cost}` }];
-    case "s3": return [{ label: "Storage", value: `${Math.floor(config.cost / 2)} GB` }, { label: "Cost", value: `$${config.cost}` }];
-    case "redis": return [{ label: "Max Mem", value: `${Math.floor(config.cost / 4)} GB` }, { label: "Cost", value: `$${config.cost}` }];
-    case "apigateway": return [
-      { label: "Auth", value: config.cost < 80 ? "Key" : config.cost < 150 ? "JWT" : "mTLS" },
-      { label: "Cost", value: `$${config.cost}` }
-    ];
-    case "cloudfront": return [{ label: "Cache Hit", value: `${config.ram * 5}%` }, { label: "Cost", value: `$${config.cost}` }];
-    default: return [{ label: "RAM", value: config.ram }, { label: "Cost", value: `$${config.cost}` }];
-  }
-}
-
 function toClassName(parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(" ");
 }
@@ -120,8 +81,11 @@ export const InfraNodeCard = memo(function InfraNodeCard({
       ? "ring-1 ring-amber-400/60"
       : "ring-1 ring-emerald-400/50";
 
-  const primaryMetric = resolvePrimaryMetric(nodeType, runtimeData.config);
-  const secondaryChips = resolveSecondaryChips(nodeType, runtimeData.config);
+  const primaryMetric = deriveNodeCardPrimaryMetric(nodeType, runtimeData.config);
+  const secondaryChips: NodeCardMetric[] = deriveNodeCardSecondaryMetrics(
+    nodeType,
+    runtimeData.config
+  );
 
   return (
     <motion.div

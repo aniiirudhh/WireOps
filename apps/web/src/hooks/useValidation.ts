@@ -18,12 +18,53 @@ interface ValidationSuccessPayload {
 
 interface ValidationStateInput {
   activeScenarioId: string | null;
-  currentScene: ScenePayload;
-  currentChallengeValues: Record<string, number>;
-  currentDnDPlacements: Record<string, string[]>;
-  currentQuizAnswers: Record<string, string>;
+  currentScene?: ScenePayload;
+  currentChallengeValues?: Record<string, number>;
+  currentDnDPlacements?: Record<string, string[]>;
+  currentQuizAnswers?: Record<string, string>;
   showNotice: (msg: string) => void;
+  invalidNotice?: string;
+  successNotice?: string;
+  duplicateNotice?: string;
   onValidationSuccess?: (payload: ValidationSuccessPayload) => void;
+}
+
+function buildValidationPayload(
+  scenarioId: string,
+  modality: string,
+  currentScene: ScenePayload | undefined,
+  currentChallengeValues: Record<string, number> | undefined,
+  currentDnDPlacements: Record<string, string[]> | undefined,
+  currentQuizAnswers: Record<string, string> | undefined
+) {
+  if (modality === "slider") {
+    return {
+      scenarioId,
+      nodeTypes: [],
+      sliderValues: currentChallengeValues ?? {}
+    };
+  }
+
+  if (modality === "dnd") {
+    return {
+      scenarioId,
+      nodeTypes: [],
+      dndPlacements: currentDnDPlacements ?? {}
+    };
+  }
+
+  if (modality === "quiz") {
+    return {
+      scenarioId,
+      nodeTypes: [],
+      quizAnswers: currentQuizAnswers ?? {}
+    };
+  }
+
+  return {
+    scenarioId,
+    ...getSceneSignals(currentScene ?? { nodes: [], edges: [] })
+  };
 }
 
 export function useValidation({
@@ -33,6 +74,9 @@ export function useValidation({
   currentDnDPlacements,
   currentQuizAnswers,
   showNotice,
+  invalidNotice = "Scenario is not yet meeting all criteria.",
+  successNotice = "Scenario validated and XP awarded.",
+  duplicateNotice = "Scenario already validated this session.",
   onValidationSuccess
 }: ValidationStateInput) {
   const validateScenario = useScenarioStore((state) => state.validateScenario);
@@ -51,18 +95,17 @@ export function useValidation({
 
     const activeScenarioCard = SCENARIOS.find((s) => s.id === activeScenarioId);
     const modality = activeScenarioCard?.modality ?? "canvas";
-
-    let result;
-    if (modality === "slider") {
-      result = validateScenario({ scenarioId: activeScenarioId, nodeTypes: [], sliderValues: currentChallengeValues, commit: false });
-    } else if (modality === "dnd") {
-      result = validateScenario({ scenarioId: activeScenarioId, nodeTypes: [], dndPlacements: currentDnDPlacements, commit: false });
-    } else if (modality === "quiz") {
-      result = validateScenario({ scenarioId: activeScenarioId, nodeTypes: [], quizAnswers: currentQuizAnswers, commit: false });
-    } else {
-      const signals = getSceneSignals(currentScene);
-      result = validateScenario({ scenarioId: activeScenarioId, ...signals, commit: false });
-    }
+    const result = validateScenario({
+      ...buildValidationPayload(
+        activeScenarioId,
+        modality,
+        currentScene,
+        currentChallengeValues,
+        currentDnDPlacements,
+        currentQuizAnswers
+      ),
+      commit: false
+    });
 
     setValidationNotice(
       result.feedback[0] ??
@@ -82,17 +125,17 @@ export function useValidation({
 
     auditRecord({ username, action: "scenario_validate", details: activeScenarioId });
 
-    let result;
-    if (modality === "slider") {
-      result = validateScenario({ scenarioId: activeScenarioId, nodeTypes: [], sliderValues: currentChallengeValues, commit: true });
-    } else if (modality === "dnd") {
-      result = validateScenario({ scenarioId: activeScenarioId, nodeTypes: [], dndPlacements: currentDnDPlacements, commit: true });
-    } else if (modality === "quiz") {
-      result = validateScenario({ scenarioId: activeScenarioId, nodeTypes: [], quizAnswers: currentQuizAnswers, commit: true });
-    } else {
-      const signals = getSceneSignals(currentScene);
-      result = validateScenario({ scenarioId: activeScenarioId, ...signals, commit: true });
-    }
+    const result = validateScenario({
+      ...buildValidationPayload(
+        activeScenarioId,
+        modality,
+        currentScene,
+        currentChallengeValues,
+        currentDnDPlacements,
+        currentQuizAnswers
+      ),
+      commit: true
+    });
 
     setValidationNotice(
       result.feedback[0] ??
@@ -103,7 +146,7 @@ export function useValidation({
 
     if (result.isValid && lastAwardedScenarioId !== activeScenarioId) {
       auditRecord({ username, action: "scenario_complete", details: activeScenarioId });
-      const autoRetrainBonus = modality === "canvas" && currentScene.nodes.some(
+      const autoRetrainBonus = modality === "canvas" && (currentScene?.nodes ?? []).some(
         (n) => n.type === "monitor" && Boolean(n.data.autoRetrainReady)
       );
       const scenarioTitle = scenarioCatalog[activeScenarioId]?.title ?? "scenario";
@@ -115,16 +158,17 @@ export function useValidation({
         scenarioTitle,
         category: activeScenarioCard?.category ?? "cloud"
       });
-      showNotice("Scenario validated and XP awarded.");
+      showNotice(successNotice);
     } else if (!result.isValid) {
-      showNotice("Scenario is not yet meeting all criteria.");
+      showNotice(invalidNotice);
     } else {
-      showNotice("Scenario already validated this session.");
+      showNotice(duplicateNotice);
     }
   }, [
     activeScenarioId, auditRecord, awardScenarioXP, currentScene, currentChallengeValues,
-    currentDnDPlacements, currentQuizAnswers, lastAwardedScenarioId, onValidationSuccess,
-    scenarioCatalog, showNotice, validateScenario
+    currentDnDPlacements, currentQuizAnswers, duplicateNotice, invalidNotice,
+    lastAwardedScenarioId, onValidationSuccess, scenarioCatalog, showNotice,
+    successNotice, validateScenario
   ]);
 
   return { validationNotice, lastValidation, handleValidateScenario, lastAwardedScenarioId };

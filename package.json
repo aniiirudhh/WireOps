@@ -18,9 +18,10 @@
     "validate:scenarios": "node ./scripts/validate-scenarios.mjs",
     "cf:login": "pnpm dlx wrangler@latest login",
     "deploy:web": "bash ./scripts/deploy-web.sh",
-    "deploy:cloudflare": "pnpm --filter web build && pnpm dlx wrangler@latest pages deploy apps/web/dist --project-name wireops",
+    "deploy:cloudflare": "turbo run build --filter=web && pnpm dlx wrangler@latest pages deploy apps/web/dist --project-name wireops",
     "deploy:demo": "turbo run build --filter=web && pnpm dlx wrangler@latest pages deploy apps/web/dist --project-name wireops",
-    "deploy:storybook": "turbo run build --filter=storybook && pnpm dlx wrangler@latest pages deploy apps/storybook/storybook-static --project-name wireops-storybook"
+    "deploy:storybook": "turbo run build --filter=storybook && pnpm dlx wrangler@latest pages deploy apps/storybook/storybook-static --project-name wireops-storybook",
+    "test": "turbo run test"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.98.0"

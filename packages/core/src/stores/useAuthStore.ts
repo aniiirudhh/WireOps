@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { devtools, persist } from "zustand/middleware";
 import type { UserRole } from "../types/simulation";
-import { loginPayloadSchema } from "../schemas/simulationSchemas";
 import { getAuthAdapter } from "@wireops/auth";
 
 interface AuthState {
@@ -11,7 +10,8 @@ interface AuthState {
   isLoginModalOpen: boolean;
   openLoginModal: () => void;
   closeLoginModal: () => void;
-  login: (input: { username: string; role: UserRole }) => Promise<{ ok: boolean; message?: string }>;
+  requestLoginCode: (input: { email: string; role: UserRole }) => Promise<{ ok: boolean; message?: string; data?: { code?: string } }>;
+  verifyLoginCode: (input: { email: string; code: string }) => Promise<{ ok: boolean; message?: string; data?: { email?: string; role?: UserRole } }>;
   setRole: (role: UserRole) => void;
   logout: () => Promise<void>;
   initializeSession: () => Promise<void>;
@@ -27,33 +27,32 @@ export const useAuthStore = create<AuthState>()(
         isLoginModalOpen: false,
         openLoginModal: () => set({ isLoginModalOpen: true }, false, "auth/openLoginModal"),
         closeLoginModal: () => set({ isLoginModalOpen: false }, false, "auth/closeLoginModal"),
-        login: async (input) => {
-          const parsed = loginPayloadSchema.safeParse(input);
-
-          if (!parsed.success) {
-            return {
-              ok: false,
-              message: "Please provide a valid username and role."
-            };
+        requestLoginCode: async ({ email, role }) => {
+          const result = await getAuthAdapter().requestLoginCode({ email, role });
+          if (result.ok) {
+            set({ username: email, role }, false, "auth/requestLoginCode");
+            if (result.data?.code) {
+              console.log(`[DEV] Login code for ${email}: ${result.data.code}`);
+            }
           }
-
-          const result = await getAuthAdapter().login(parsed.data);
-          if (!result.ok) {
-            return result;
-          }
+          return result;
+        },
+        verifyLoginCode: async ({ email, code }) => {
+          const result = await getAuthAdapter().verifyLoginCode({ email, code });
+          if (!result.ok) return result;
 
           set(
             {
               isAuthenticated: true,
-              username: parsed.data.username,
-              role: parsed.data.role,
+              username: email,
+              role: result.data?.role ?? useAuthStore.getState().role,
               isLoginModalOpen: false
             },
             false,
-            "auth/login"
+            "auth/verifyLoginCode"
           );
 
-          return { ok: true };
+          return result;
         },
         setRole: (role) => set({ role }, false, "auth/setRole"),
         logout: async () => {

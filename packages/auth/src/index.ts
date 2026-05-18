@@ -1,42 +1,32 @@
-import { createClient } from "@supabase/supabase-js";
-
 type UserRole = "Developer" | "Reviewer" | "Admin";
 
-interface AuthSessionRecord {
-  username: string;
+interface LocalSessionRecord {
+  email: string;
   role: UserRole;
   expires_at: string;
 }
 
-interface LocalSessionRecord {
-  username: string;
+interface RequestLoginCodeInput {
+  email: string;
   role: UserRole;
-  expires_at: string;
+}
+
+interface VerifyLoginCodeInput {
+  email: string;
+  code: string;
 }
 
 export interface AuthAdapter {
-  login: (params: { username: string; role: UserRole }) => Promise<{ ok: boolean; message?: string }>;
+  requestLoginCode: (params: RequestLoginCodeInput) => Promise<{ ok: boolean; message?: string; data?: { code?: string } }>;
+  verifyLoginCode: (params: VerifyLoginCodeInput) => Promise<{ ok: boolean; message?: string; data?: { email?: string; role?: UserRole } }>;
   logout: () => Promise<void>;
   getSession: () => Promise<{ username: string; role: UserRole } | null>;
 }
 
-const SESSION_STORAGE_KEY = "wireops-session";
 const FALLBACK_SESSION_STORAGE_KEY = "wireops-fallback-session";
 const SESSION_DURATION_MS = 12 * 60 * 60 * 1000;
 
-function getStoredSessionId(): string | null {
-  if (typeof window === "undefined" || !window.localStorage) return null;
-  return window.localStorage.getItem(SESSION_STORAGE_KEY);
-}
-
-function setStoredSessionId(value: string | null) {
-  if (typeof window === "undefined" || !window.localStorage) return;
-  if (value) {
-    window.localStorage.setItem(SESSION_STORAGE_KEY, value);
-  } else {
-    window.localStorage.removeItem(SESSION_STORAGE_KEY);
-  }
-}
+type JsonRequestResult<T> = { ok: boolean; data?: T; message?: string; endpointUnavailable?: boolean };
 
 function getStoredFallbackSession(): LocalSessionRecord | null {
   if (typeof window === "undefined" || !window.localStorage) return null;
@@ -45,7 +35,7 @@ function getStoredFallbackSession(): LocalSessionRecord | null {
 
   try {
     const parsed = JSON.parse(rawValue) as Partial<LocalSessionRecord>;
-    if (!parsed.username || !parsed.role || !parsed.expires_at) {
+    if (!parsed.email || !parsed.role || !parsed.expires_at) {
       window.localStorage.removeItem(FALLBACK_SESSION_STORAGE_KEY);
       return null;
     }
@@ -56,7 +46,7 @@ function getStoredFallbackSession(): LocalSessionRecord | null {
     }
 
     return {
-      username: parsed.username,
+      email: parsed.email,
       role: parsed.role,
       expires_at: parsed.expires_at
     };
@@ -75,127 +65,127 @@ function setStoredFallbackSession(value: LocalSessionRecord | null) {
   }
 }
 
-const resolveEnvValue = (key: string) => {
-  const metaEnv =
-    typeof import.meta !== "undefined" && "env" in import.meta ? (import.meta.env as Record<string, string | undefined>) : {};
-  const runtimeProcess =
-    typeof globalThis !== "undefined"
-      ? (globalThis as typeof globalThis & { process?: { env?: Record<string, string | undefined> } }).process
-      : undefined;
-  return metaEnv[`VITE_${key}`] ?? metaEnv[key] ?? runtimeProcess?.env?.[key];
-};
+async function jsonRequest<T>(
+  path: string,
+  body: Record<string, unknown>
+): Promise<JsonRequestResult<T>> {
+  if (typeof fetch === "undefined") return { ok: false, message: "Network unavailable." };
 
-const supabaseUrl = resolveEnvValue("SUPABASE_URL");
-const supabaseAnonKey = resolveEnvValue("SUPABASE_ANON_KEY");
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(body)
+    });
 
-const supabaseClient =
-  supabaseUrl && supabaseAnonKey
-    ? createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: false } })
-    : null;
-
-const serviceAvailable = Boolean(supabaseClient);
-
-function createSessionId() {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
-  }
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-}
-
-async function upsertSessionRecord(
-  sessionId: string,
-  username: string,
-  role: UserRole
-): Promise<{ ok: boolean; message?: string }> {
-  if (!supabaseClient) return { ok: false, message: "Supabase is not configured." };
-  const expiresAt = new Date(Date.now() + SESSION_DURATION_MS).toISOString();
-  const { error } = await supabaseClient
-    .from("sessions")
-    .upsert({ session_id: sessionId, username, role, expires_at: expiresAt, active: true }, { onConflict: "session_id" });
-  if (error) return { ok: false, message: error.message };
-  return { ok: true };
-}
-
-async function fetchSessionPayload(sessionId: string): Promise<AuthSessionRecord | null> {
-  if (!supabaseClient) return null;
-  const { data, error } = await supabaseClient
-    .from("sessions")
-    .select("username, role, expires_at")
-    .eq("session_id", sessionId)
-    .eq("active", true)
-    .single();
-  if (error || !data) return null;
-  const session = data as AuthSessionRecord;
-  if (new Date(session.expires_at).getTime() < Date.now()) return null;
-  return session;
-}
-
-async function deactivateSession(sessionId: string) {
-  if (!supabaseClient) return;
-  await supabaseClient.from("sessions").update({ active: false }).eq("session_id", sessionId);
-}
-
-export const supabaseAuthAdapter: AuthAdapter = {
-  async login({ username, role }) {
-    if (!serviceAvailable) return { ok: false, message: "Supabase credentials are missing." };
-    const sessionId = createSessionId();
-    const upsertUsers = await supabaseClient
-      ?.from("users")
-      .upsert({ username, role, updated_at: new Date().toISOString() }, { onConflict: "username" });
-    if (upsertUsers?.error) {
-      return { ok: false, message: upsertUsers.error.message };
+    if (response.status === 404 || response.status === 405) {
+      return { ok: false, message: "Auth endpoints are unavailable.", endpointUnavailable: true };
     }
-    const sessionResult = await upsertSessionRecord(sessionId, username, role);
-    if (!sessionResult.ok) return sessionResult;
-    setStoredFallbackSession(null);
-    setStoredSessionId(sessionId);
-    return { ok: true };
+
+    const contentType = response.headers.get("Content-Type") ?? "";
+    const isJson = contentType.includes("application/json");
+    const payload = (await (isJson ? response.json() : Promise.resolve(null)).catch(() => null)) as
+      | { ok?: boolean; message?: string; data?: T }
+      | null;
+    if (!response.ok) {
+      return { ok: false, message: payload?.message ?? "Request failed." };
+    }
+
+    const result: { ok: boolean; data?: T; message?: string } = { ok: Boolean(payload?.ok ?? true) };
+    if (payload?.data !== undefined) result.data = payload.data;
+    if (payload?.message !== undefined) result.message = payload.message;
+    return result;
+  } catch {
+    return { ok: false, message: "Request failed.", endpointUnavailable: true };
+  }
+}
+
+export const cloudflareAuthAdapter: AuthAdapter = {
+  async requestLoginCode({ email, role }) {
+    const result = await jsonRequest<{ code?: string }>("/api/auth/request-code", { email, role });
+    if (result.endpointUnavailable) {
+      activeAdapter = inMemoryAuthAdapter;
+      return inMemoryAuthAdapter.requestLoginCode({ email, role });
+    }
+    const out: { ok: boolean; message?: string; data?: { code?: string } } = { ok: result.ok };
+    if (result.message !== undefined) out.message = result.message;
+    if (result.data !== undefined) out.data = result.data;
+    return out;
+  },
+  async verifyLoginCode({ email, code }) {
+    const result = await jsonRequest<{ email?: string; role?: UserRole }>("/api/auth/verify-code", { email, code });
+    if (result.endpointUnavailable) {
+      activeAdapter = inMemoryAuthAdapter;
+      return inMemoryAuthAdapter.verifyLoginCode({ email, code });
+    }
+    const out: { ok: boolean; message?: string; data?: { email?: string; role?: UserRole } } = { ok: result.ok };
+    if (result.message !== undefined) out.message = result.message;
+    if (result.data !== undefined) out.data = result.data;
+    return out;
   },
   async logout() {
-    const sessionId = getStoredSessionId();
-    if (sessionId) {
-      await deactivateSession(sessionId);
+    const result = await jsonRequest("/api/auth/logout", {});
+    if (result.endpointUnavailable) {
+      activeAdapter = inMemoryAuthAdapter;
+      await inMemoryAuthAdapter.logout();
+      return;
     }
-    setStoredSessionId(null);
     setStoredFallbackSession(null);
   },
   async getSession() {
-    const sessionId = getStoredSessionId();
-    if (!sessionId || !serviceAvailable) return null;
-    const session = await fetchSessionPayload(sessionId);
-    if (!session) {
-      setStoredSessionId(null);
-      return null;
+    if (typeof fetch === "undefined") return null;
+
+    try {
+      const response = await fetch("/api/auth/session", { credentials: "include" });
+      if (response.status === 404 || response.status === 405) {
+        activeAdapter = inMemoryAuthAdapter;
+        return inMemoryAuthAdapter.getSession();
+      }
+      if (!response.ok) return null;
+      const payload = (await response.json().catch(() => null)) as
+        | { ok?: boolean; data?: { email: string; role: UserRole } }
+        | null;
+      if (!payload?.data?.email || !payload?.data?.role) return null;
+      return { username: payload.data.email, role: payload.data.role };
+    } catch {
+      activeAdapter = inMemoryAuthAdapter;
+      return inMemoryAuthAdapter.getSession();
     }
-    return { username: session.username, role: session.role };
   }
 };
 
 export const inMemoryAuthAdapter: AuthAdapter = {
-  async login({ username, role }) {
+  async requestLoginCode({ email, role }) {
     setStoredFallbackSession({
-      username,
+      email,
       role,
       expires_at: new Date(Date.now() + SESSION_DURATION_MS).toISOString()
     });
-    setStoredSessionId(null);
     return { ok: true };
+  },
+  async verifyLoginCode({ email }) {
+    const session = getStoredFallbackSession();
+    if (!session || session.email !== email) {
+      return { ok: false, message: "Session expired. Try again." };
+    }
+    return { ok: true, data: { email: session.email, role: session.role } };
   },
   async logout() {
     setStoredFallbackSession(null);
-    setStoredSessionId(null);
   },
   async getSession() {
     const session = getStoredFallbackSession();
     if (!session) return null;
     return {
-      username: session.username,
+      username: session.email,
       role: session.role
     };
   }
 };
 
-let activeAdapter: AuthAdapter = serviceAvailable ? supabaseAuthAdapter : inMemoryAuthAdapter;
+const serviceAvailable = typeof fetch !== "undefined";
+let activeAdapter: AuthAdapter = serviceAvailable ? cloudflareAuthAdapter : inMemoryAuthAdapter;
 
 export function overrideAuthAdapter(adapter: AuthAdapter) {
   activeAdapter = adapter;
@@ -205,8 +195,8 @@ export function getAuthAdapter() {
   return activeAdapter;
 }
 
-export function getSupabaseClient() {
-  return supabaseClient;
+export function getSupabaseClient(): any | null {
+  return null;
 }
 
 export { createSupabaseSyncAdapter } from "./syncAdapter";

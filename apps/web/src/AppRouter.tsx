@@ -23,16 +23,20 @@ const pageTransition = {
 
 interface AppRouterProps {
   onGetStarted: () => void;
+  canRedirectAuthenticated: boolean;
 }
 
-export function AppRouter({ onGetStarted }: AppRouterProps) {
+export function AppRouter({ onGetStarted, canRedirectAuthenticated }: AppRouterProps) {
   const location = useLocation();
 
   return (
     <AnimatePresence mode="wait">
       <motion.div key={location.pathname} {...pageTransition}>
         <Routes location={location}>
-          <Route path="/" element={<LandingPage onGetStarted={onGetStarted} />} />
+          <Route
+            path="/"
+            element={<LandingPage onGetStarted={onGetStarted} canRedirectAuthenticated={canRedirectAuthenticated} />}
+          />
           <Route
             path="/scenarios"
             element={

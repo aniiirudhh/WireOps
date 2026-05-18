@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useScenarioStore, isScenarioId, useAuthStore, useAuditStore, useProgressStore } from "@wireops/core";
 import { SCENARIOS } from "@wireops/scenarios";
 import { DnDChallenge } from "@/components/DnDChallenge";
 import { ScenarioValidationPanel } from "@/components/ScenarioValidationPanel";
 import { NoticeToast } from "@/components/NoticeToast";
 import { ChallengePageHeader } from "@/components/ChallengePageHeader";
+import { BriefingPanel } from "@/components/BriefingPanel";
+import { DebriefPanel } from "@/components/DebriefPanel";
+import { useValidation } from "@/hooks/useValidation";
+import { useScenarioNavigation } from "@/hooks/useScenarioNavigation";
+import type { ScenarioIntegration } from "@wireops/scenarios";
 
 function getDifficulty(xpReward: number): string {
   if (xpReward >= 240) return "Hard";
@@ -21,18 +26,30 @@ function getDifficultyClass(difficulty: string): string {
 
 export function DnDView() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { navigateToScenario } = useScenarioNavigation();
 
-  const setActiveScenario = useScenarioStore((state) => state.setActiveScenario);
-  const validateScenario = useScenarioStore((state) => state.validateScenario);
-  const lastValidation = useScenarioStore((state) => state.lastValidation);
   const getObjectiveFeedback = useScenarioStore((state) => state.getObjectiveFeedback);
   const scenarioCatalog = useScenarioStore((state) => state.catalog);
-  const awardScenarioXP = useProgressStore((state) => state.awardScenarioXP);
   const auditRecord = useAuditStore((state) => state.record);
+  const xp = useProgressStore((state) => state.xp);
+  const level = useProgressStore((state) => state.level);
+  const username = useAuthStore((state) => state.username);
 
   const [placements, setPlacements] = useState<Record<string, string[]>>({});
   const [notice, setNotice] = useState("");
-  const [lastAwardedId, setLastAwardedId] = useState<string | null>(null);
+  const [debriefState, setDebriefState] = useState<{ open: boolean; xpEarned: number; shareUrl: string }>({
+    open: false,
+    xpEarned: 0,
+    shareUrl: ""
+  });
+
+  const fallbackIntegration: ScenarioIntegration = {
+    summary: "Challenge complete.",
+    real_world: "",
+    tradeoff: "",
+    next_step: "Choose another scenario from the picker."
+  };
 
   const showNotice = useCallback((msg: string) => {
     setNotice(msg);
@@ -44,38 +61,30 @@ export function DnDView() {
     () => (id && isScenarioId(id) ? scenarioCatalog[id] ?? null : null),
     [id, scenarioCatalog]
   );
+  const { validationNotice, lastValidation, handleValidateScenario } = useValidation({
+    activeScenarioId: id ?? null,
+    currentDnDPlacements: placements,
+    showNotice,
+    invalidNotice: "Not all items are correctly placed yet.",
+    successNotice: "Challenge completed and XP awarded.",
+    duplicateNotice: "Already validated this session.",
+    onValidationSuccess: useCallback((payload) => {
+      setDebriefState({
+        open: true,
+        xpEarned: payload.xpEarned,
+        shareUrl: window.location.href
+      });
+    }, [])
+  });
 
   useEffect(() => {
     if (id && isScenarioId(id) && scenario && "dndZones" in scenario.scene) {
       const { username } = useAuthStore.getState();
       auditRecord({ username, action: "scenario_start", details: id });
-      setActiveScenario(id);
       setPlacements(Object.fromEntries((scenario.scene.dndZones ?? []).map((z) => [z.id, []])));
+      setDebriefState({ open: false, xpEarned: 0, shareUrl: "" });
     }
-  }, [id, scenario, auditRecord, setActiveScenario]);
-
-  useEffect(() => {
-    if (!id || !isScenarioId(id) || !scenarioCatalog[id]) return;
-    validateScenario({ scenarioId: id, nodeTypes: [], dndPlacements: placements, commit: false });
-  }, [id, placements, validateScenario, scenarioCatalog]);
-
-  const handleValidate = useCallback(() => {
-    if (!id || !isScenarioId(id)) { showNotice("Scenario not recognized."); return; }
-    const { username } = useAuthStore.getState();
-    auditRecord({ username, action: "scenario_validate", details: id });
-    const result = validateScenario({ scenarioId: id, nodeTypes: [], dndPlacements: placements, commit: true });
-    if (result.isValid && lastAwardedId !== id) {
-      auditRecord({ username, action: "scenario_complete", details: id });
-      const title = scenarioCatalog[id]?.title ?? "scenario";
-      void awardScenarioXP({ baseXp: result.xpAwarded, autoRetrainBonus: false, reason: `Validated scenario: ${title}` });
-      setLastAwardedId(id);
-      showNotice("Challenge completed and XP awarded.");
-    } else if (!result.isValid) {
-      showNotice("Not all items are correctly placed yet.");
-    } else {
-      showNotice("Already validated this session.");
-    }
-  }, [id, placements, auditRecord, validateScenario, lastAwardedId, awardScenarioXP, scenarioCatalog, showNotice]);
+  }, [id, scenario, auditRecord]);
 
   if (!scenario || !("dndItems" in scenario.scene)) {
     return (
@@ -97,26 +106,61 @@ export function DnDView() {
         difficultyClass={getDifficultyClass(difficulty)}
         modality="dnd"
       />
-      <DnDChallenge
-        key={id}
-        title={scenario.scene.title}
-        description={scenario.scene.description}
-        items={scenario.scene.dndItems}
-        zones={scenario.scene.dndZones}
-        onPlacementChange={setPlacements}
-        validationResult={lastValidation}
-      />
-      <div className="mt-4">
-        <ScenarioValidationPanel
-          activeScenario={scenarioDef}
-          lastValidation={lastValidation}
-          successCards={[]}
-          validationNotice=""
-          onValidate={handleValidate}
-          modality="dnd"
-          objectiveFeedback={id && isScenarioId(id) ? getObjectiveFeedback(id) : {}}
-        />
-      </div>
+      {scenario.briefing && !debriefState.open && (
+        <div className="mt-4">
+          <BriefingPanel
+            briefing={scenario.briefing}
+            activation={scenario.activation}
+            demonstration={scenario.demonstration}
+            defaultExpanded={true}
+          />
+        </div>
+      )}
+      {debriefState.open ? (
+        <div className="mt-4">
+          <DebriefPanel
+            integration={scenario.integration ?? fallbackIntegration}
+            scenarioTitle={scenario.title}
+            xpEarned={debriefState.xpEarned}
+            totalXp={xp}
+            level={level}
+            username={username}
+            shareUrl={debriefState.shareUrl}
+            onNextScenario={
+              scenario.integration?.connects_to?.length
+                ? () => {
+                    const nextScenario = SCENARIOS.find((candidate) => candidate.id === scenario.integration?.connects_to?.[0]);
+                    if (nextScenario) navigateToScenario(nextScenario);
+                  }
+                : undefined
+            }
+            onBackToPicker={() => navigate("/scenarios")}
+          />
+        </div>
+      ) : (
+        <>
+          <DnDChallenge
+            key={id}
+            title={scenario.scene.title}
+            description={scenario.scene.description}
+            items={scenario.scene.dndItems}
+            zones={scenario.scene.dndZones}
+            onPlacementChange={setPlacements}
+            validationResult={lastValidation}
+          />
+          <div className="mt-4">
+            <ScenarioValidationPanel
+              activeScenario={scenarioDef}
+              lastValidation={lastValidation}
+              successCards={[]}
+              validationNotice={validationNotice}
+              onValidate={handleValidateScenario}
+              modality="dnd"
+              objectiveFeedback={id && isScenarioId(id) ? getObjectiveFeedback(id) : {}}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }
