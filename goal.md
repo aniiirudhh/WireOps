@@ -31,18 +31,24 @@
 Attack order per recommendation: 0.x numbers below = PRD epic numbers.
 
 ### 0.1 CI/CD maturity
-- [ ] D1 migrations as versioned SQL in `migrations/`; baseline captures current prod
-      schema incl. `auth_rate_limits`; applied via wrangler in CI  ← **FIRST: riskiest unknown**
-- [ ] Playwright E2E job in CI
+- [x] D1 migrations baseline in `migrations/0001_baseline.sql`. **Finding: the
+      wireops D1 database did not exist** — created `wireops-db`, bound in
+      wrangler.toml as `DB`, migration applied remote + local. Auth backend had been
+      silently falling back to in-memory in prod since launch.
+- [x] Playwright E2E job in CI (chromium, trace upload on failure)
 - [ ] Bundle-size budget check (initial JS ≤ 350 KB gzip)
 - [ ] Dependency audit gate (fail on high/critical in shipped deps)
 - [ ] Staging deploy per PR (Pages preview); prod deploy from main only; retire `dev.py deploy`
 
 ### 0.2 Test debt
-- [ ] Adapter fallback chain tests (cloudflare → inMemory on endpoint-unavailable)
-- [ ] Playwright E2E: guest loop — load scenario → solve (one per modality) → validate
-      → XP → reload persists
+- [x] Adapter fallback chain tests — 9 tests in `packages/auth/src/__tests__/`
+      (404/network fallback, 500 surfaces error, session hygiene, full round trip)
+- [x] Playwright E2E guest loop: fallback login → quiz → validate → XP debrief →
+      persisted XP after reload; negative path (no XP on wrong answers).
+      Canvas/slider/dnd E2E variants still to add.
 - [ ] Coverage reporting in CI; ratchet, never regress (target ≥ 80% engine packages)
+- **Bug found:** reloading a challenge URL bounces to landing — AuthGuard redirects
+  before auth store rehydrates. → Phase 1 backlog (1.2).
 
 ### 0.3 Security baseline
 - [x] Rate limiting, origin checks, debug-code gating
@@ -52,11 +58,12 @@ Attack order per recommendation: 0.x numbers below = PRD epic numbers.
 - [ ] `docs/security/threat-model.md` (hard gate before Phase 4)
 
 ### 0.4 Content canon migration (decision: blueprint/redesigned canonical — PRD §17)
-- [ ] Inventory + tag every scenario `blueprint` vs `legacy`
-- [ ] Legacy with redesigned equivalent → removed from picker
-- [ ] Legacy without equivalent → migration queue for Phase 1
-- [ ] CI check: picker-visible scenarios must have blueprint fields
-      (briefing/activation/demonstration/integration)
+- [x] Inventory complete: 35 picker-visible scenarios lack blueprint fields, frozen
+      in `LEGACY_ALLOWLIST` (`packages/scenarios/src/__tests__/blueprintCompliance.test.ts`)
+- [x] Legacy with redesigned equivalent already hidden via `withHiddenLegacy` (pre-existing)
+- [x] Legacy without equivalent → migration queue = the frozen allowlist (Phase 1 / 1.3)
+- [x] CI check live: new scenarios without blueprint fields fail the test; allowlist
+      can only shrink (companion test forces removal once compliant)
 
 ### 0.5 Observability v0
 - [ ] Client error telemetry (privacy-respecting, no PII)
