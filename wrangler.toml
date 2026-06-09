@@ -1,3 +1,9 @@
 name = "wireops"
 compatibility_date = "2026-03-06"
 pages_build_output_dir = "apps/web/dist"
+
+# Auth backend database. Functions in apps/web/functions expect binding name "DB".
+[[d1_databases]]
+binding = "DB"
+database_name = "wireops-db"
+database_id = "3116dd49-89ed-4ff2-ba97-d466884e528e"
