@@ -9,21 +9,10 @@ import type { ScenarioCard } from "../types";
 
 const BLUEPRINT_FIELDS = ["briefing", "activation", "demonstration", "integration"] as const;
 
-// Migration queue (PRD Phase 1, epic 1.3). Frozen 2026-06-10 at 35 entries.
-// Do NOT add entries — new scenarios must be blueprint-compliant. Remove entries
-// as scenarios are migrated; the second test enforces removal once compliant.
-const LEGACY_ALLOWLIST = new Set<string>([
-  "cicd-fundamentals-quiz",
-  "classify-cicd-pipeline-stages",
-  "classify-iam-permissions",
-  "configure-cdn-parameters",
-  "iam-fundamentals-quiz",
-  "load-balancer-concepts-quiz",
-  "ml-lifecycle-quiz",
-  "network-security-quiz",
-  "networking-fundamentals-quiz",
-  "observability-concepts-quiz"
-]);
+// Migration queue (PRD Phase 1, epic 1.3). Started at 35 entries on 2026-06-10;
+// emptied the same day. Must stay empty — every picker-visible scenario is
+// blueprint-compliant, and new scenarios fail CI without the pedagogy fields.
+const LEGACY_ALLOWLIST = new Set<string>([]);
 
 function visibleScenarios(): ScenarioCard[] {
   const seen = new Set<string>();

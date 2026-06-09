@@ -23,6 +23,29 @@ export const securityQuizScenarios: ScenarioCard[] = [
       "q3": ctx.quizAnswers?.["q3"] === "b",
       "q4": ctx.quizAnswers?.["q4"] === "d"
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "A new hire just asked why the deploy script has an access key in it, and the honest answer is 'because nobody on the team fully understands IAM, so we use keys for everything'. That sentence is in the audit findings now.",
+      role: "You're fixing the team's understanding before fixing the scripts — the concepts decide the cleanup.",
+      constraint: "Four pieces: users, roles, policies, least privilege. Confusing users with roles is exactly how keys end up in scripts.",
+      question: "Who should have an identity, what should assume one, and how much should either be allowed to do?"
+    },
+    activation: {
+      prior_knowledge: "You know logins and permissions exist. IAM formalizes them: identities (users/roles) and documents describing what identities may do (policies).",
+      mental_model: "A film set: users are named crew with permanent badges; roles are costumes anyone authorized can wear for a scene and must return after; policies are the script saying what each costume is allowed to do on set; least privilege means the lighting tech's badge doesn't open the vault.",
+      misconception_warning: "Common mistake: creating a user (permanent credentials) where a role (temporary, assumed) belongs. Services and scripts should wear costumes, not carry badges — badges leak."
+    },
+    demonstration: {
+      type: "worked_example",
+      content: "Worked example: the deploy script gets an IAM role with a policy allowing exactly s3:PutObject on the deploy bucket. No user, no long-lived key, nothing else permitted. If the script is compromised, the attacker can upload files to one bucket — not read your database.",
+      caption: "Least privilege is measured by what a compromise CAN'T do."
+    },
+    integration: {
+      summary: "You separated identities from assumable roles and scoped both with policies under least privilege.",
+      real_world: "The key-in-script anti-pattern is among the most common breach root causes; roles + scoped policies are the standard cure across every cloud provider.",
+      tradeoff: "Fine-grained policies are verbose and need maintenance as systems change. Coarse policies are convenient and exactly how 'the intern's key could delete prod' happens.",
+      next_step: "Apply these ideas as architecture in IAM Secure Compute.",
+      connects_to: ["iam-secure-compute"]
+    },
     scene: {
       modality: "quiz",
       title: "IAM Fundamentals",
@@ -100,6 +123,29 @@ export const securityQuizScenarios: ScenarioCard[] = [
       "q3": ctx.quizAnswers?.["q3"] === "c",
       "q4": ctx.quizAnswers?.["q4"] === "a"
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "An instance got probed from the internet last night. The postmortem question — 'wait, what was actually allowed to reach it?' — produced three different answers from three engineers, because security groups, NACLs, and the WAF all touch the same traffic.",
+      role: "You're untangling the three layers so the next 'what was allowed?' has one answer.",
+      constraint: "Know each layer's job: security groups (instance-level, stateful), NACLs (subnet-level, stateless), WAF (application-level, content-aware) — and which direction each rule faces.",
+      question: "A packet arrives at your app: which three checkpoints does it pass, and what does each one judge it on?"
+    },
+    activation: {
+      prior_knowledge: "You know firewalls allow or deny traffic. Cloud splits that one idea across three layers operating on different scopes and information.",
+      mental_model: "Getting into a secure office: the NACL is the building's street door policy (crude, checks everyone in AND out separately), the security group is the badge reader on your office (remembers it let you in, so your exit is automatic), and the WAF is the receptionist reading the contents of packages for anything dangerous.",
+      misconception_warning: "Common mistake: forgetting NACLs are stateless. A security group auto-allows return traffic; a NACL needs explicit rules both directions — 'inbound works but responses vanish' is the classic stateless-NACL symptom."
+    },
+    demonstration: {
+      type: "worked_example",
+      content: "Worked example: an HTTPS request from the internet. NACL on the public subnet allows inbound 443 and outbound ephemeral ports (both rules needed — stateless). The instance's security group allows inbound 443 from the LB only; the response flows automatically (stateful). The WAF, meanwhile, has already rejected the request with a SQL-injection payload before it reached either.",
+      caption: "Three layers, three scopes, three different questions asked of one packet."
+    },
+    integration: {
+      summary: "You mapped the layered model: subnet rules, instance rules, content rules — and the stateful/stateless split.",
+      real_world: "Defense in depth is exactly this stacking; misconfigured layer interactions (NACL silently dropping return traffic, SG open to 0.0.0.0/0 'temporarily') account for a large share of cloud security incidents.",
+      tradeoff: "Three layers means three places to misconfigure and three places to check when traffic mysteriously fails. Most teams keep NACLs simple and put the nuance in security groups for precisely that reason.",
+      next_step: "Put the layers to work in WAF & DDoS Protection.",
+      connects_to: ["waf-ddos-protection"]
+    },
     scene: {
       modality: "quiz",
       title: "Network Security",

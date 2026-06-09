@@ -23,6 +23,29 @@ export const platformQuizScenarios: ScenarioCard[] = [
       "q3": ctx.quizAnswers?.["q3"] === "c",
       "q4": ctx.quizAnswers?.["q4"] === "b"
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Leadership wants 'a dashboard'. The team has metrics nobody looks at, logs nobody can search, no traces at all, and a contract that promises 99.9% to customers while the internal target is... also unknown. 'Observability' is currently a budget line, not a capability.",
+      role: "You're establishing what the words mean before buying any tools.",
+      constraint: "Four definitions that gate every later decision: metrics, logs, traces — and the SLO/SLA distinction that determines who gets paged versus who gets refunded.",
+      question: "When something breaks at 3 AM, which of the three signals do you reach for first — and what number decides whether 3 AM was even warranted?"
+    },
+    activation: {
+      prior_knowledge: "You've seen logs and probably a CPU graph. The framework here is what each signal is *for*: counting, narrating, and following.",
+      mental_model: "Investigating an incident like a detective: metrics are the city's crime statistics (something's wrong in district 9), logs are witness statements (what each service saw), traces are following one victim's exact path through the city. SLO is your department's internal target; SLA is the promise the mayor made to the public — break it and there are payouts.",
+      misconception_warning: "Common mistake: SLO = SLA. The SLO is stricter and internal (alerts fire here); the SLA is the external contract with penalties. Alerting on your SLA means you find out at the same time your customers' lawyers do."
+    },
+    demonstration: {
+      type: "worked_example",
+      content: "Worked example: checkout latency metric breaches the SLO threshold (internal 99.5% target) and pages on-call. Traces show the slow span is the payments service; its logs show connection-pool exhaustion. Fixed in 40 minutes — the 99.0% SLA was never breached, so customers never knew. That gap between SLO and SLA bought the response time.",
+      caption: "Metrics detect, traces locate, logs explain — and the SLO buys you time before the SLA bites."
+    },
+    integration: {
+      summary: "You defined the three pillars and the two-tier promise structure that turns them into operational policy.",
+      real_world: "This vocabulary is the foundation of SRE practice: error budgets are derived from SLOs, and every monitoring vendor's pitch maps onto these four ideas.",
+      tradeoff: "Each pillar costs storage and instrumentation effort; traces especially. Most teams start with metrics + logs and add tracing when 'which service is slow' becomes the recurring mystery.",
+      next_step: "See observability earn its budget in Service Mesh Observability.",
+      connects_to: ["service-mesh-observability"]
+    },
     scene: {
       modality: "quiz",
       title: "Observability Concepts",

@@ -23,6 +23,29 @@ export const networkingQuizScenarios: ScenarioCard[] = [
       "q3": ctx.quizAnswers?.["q3"] === "b",
       "q4": ctx.quizAnswers?.["q4"] === "d"
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "You opened a VPC tutorial and the second sentence said '10.0.0.0/16 with two /24 subnets behind a NAT gateway'. You nodded and understood nothing. Everything else in cloud networking is built from these four words.",
+      role: "You're closing the vocabulary gap before it compounds.",
+      constraint: "Four primitives: CIDR notation, subnets, route tables, NAT. Each later networking scenario assumes all four.",
+      question: "Can you read '10.0.1.0/24, private subnet, default route via NAT' and know exactly what it means?"
+    },
+    activation: {
+      prior_knowledge: "You know devices have IP addresses and networks connect them. That's enough — these four concepts are how clouds carve and steer address space.",
+      mental_model: "A city plan: CIDR is the city limits (how many addresses exist), subnets are districts, route tables are the road signs at every intersection, and NAT is the city's outbound mail room — private residents can send letters out without publishing their home addresses.",
+      misconception_warning: "Common mistake: reading /16 vs /24 backwards. The slash number counts *fixed* bits, so bigger suffix = smaller network. A /24 has 256 addresses; a /16 has 65,536."
+    },
+    demonstration: {
+      type: "worked_example",
+      content: "Worked example: VPC 10.0.0.0/16 (65k addresses). Subnet A: 10.0.1.0/24, public, route table sends 0.0.0.0/0 to the internet gateway. Subnet B: 10.0.2.0/24, private, route table sends 0.0.0.0/0 to the NAT gateway — instances can download patches but can't be reached from outside.",
+      caption: "Read the plan: limits, districts, signs, mail room."
+    },
+    integration: {
+      summary: "You decoded the four primitives every VPC diagram is written in.",
+      real_world: "Every cloud console, Terraform file, and incident diagram speaks this vocabulary. Misreading a CIDR is a real outage class — overlapping ranges block VPC peering and force painful re-IPs.",
+      tradeoff: "Address planning is boring until it isn't: generous CIDRs waste private space you might need for peering; stingy ones run out mid-growth.",
+      next_step: "Wire these primitives into a real network in VPC Subnet Routing.",
+      connects_to: ["vpc-subnet-routing"]
+    },
     scene: {
       modality: "quiz",
       title: "Networking Fundamentals",
@@ -100,6 +123,29 @@ export const networkingQuizScenarios: ScenarioCard[] = [
       "q3": ctx.quizAnswers?.["q3"] === "b",
       "q4": ctx.quizAnswers?.["q4"] === "a"
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Your team's review meeting stalled on one line of the design doc: 'put a load balancer in front'. Which kind? Someone said ALB because 'that's what we used last time'. Nobody could say why, or what the health check should probe.",
+      role: "You're the one who'll answer 'which LB and why' with reasons next time.",
+      constraint: "Four decisions: when ALB (Layer 7), when NLB (Layer 4), what health checks actually do, and how round-robin distributes.",
+      question: "Can you choose a load balancer from requirements instead of habit?"
+    },
+    activation: {
+      prior_knowledge: "You know a load balancer spreads traffic across targets. The depth this quiz checks: *what information* each type can see and use.",
+      mental_model: "Two kinds of receptionist: the ALB reads the visitor's letter (HTTP paths, headers, cookies) and routes by content; the NLB just checks the envelope (IP/port) and forwards fast. Health checks are the receptionist calling each desk every few seconds: anyone not answering stops getting visitors.",
+      misconception_warning: "Common mistake: 'NLB is just the faster one'. NLB can't route by URL path or terminate HTTP-level features — choosing by speed alone loses the Layer 7 capabilities your routing may depend on."
+    },
+    demonstration: {
+      type: "worked_example",
+      content: "Worked example: /api/* to service A and /app/* to service B → ALB (needs to read paths). Millions of raw TCP game-server connections with static source IPs → NLB. Either way, a health check probing /healthz every 10 s decides who's in rotation, and round-robin hands each new request to the next healthy target in the circle.",
+      caption: "Layer decides type; health checks decide membership; algorithm decides order."
+    },
+    integration: {
+      summary: "You can now justify LB choice by layer, explain health-check mechanics, and describe basic distribution.",
+      real_world: "ALB vs NLB is an everyday AWS design decision with cost, latency, and feature consequences — and 'the LB kept routing to a dead instance' is always a health-check configuration story.",
+      tradeoff: "Round-robin is fair only when requests are equal; heavy-request workloads need least-connections or load-aware algorithms. Simplicity vs accuracy, as usual.",
+      next_step: "Watch health checks earn their keep in Global CDN & Edge Routing.",
+      connects_to: ["global-cdn-edge-routing"]
+    },
     scene: {
       modality: "quiz",
       title: "Load Balancer Concepts",

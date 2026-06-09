@@ -116,7 +116,10 @@ Attack order per recommendation: 0.x numbers below = PRD epic numbers.
 - [ ] Debrief "review what you built" snapshot
 
 ### 1.3 Content migration & velocity
-- [ ] Burn down LEGACY_ALLOWLIST (35 scenarios) — migrate or retire each
+- [x] **LEGACY_ALLOWLIST emptied: all 35 scenarios migrated** to blueprint format
+      (cicd 5, security 5, platform-eng 4, networking 6, mlops 5, quizzes 7,
+      challenges 3). Verified rendering in preview (Mission Brief / Before You
+      Start / Reference panels). Allowlist locked empty in CI.
 - [x] `pnpm new:scenario <id> <category> <modality>` blueprint-compliant scaffold
       (`scripts/new-scenario.mjs` → drafts/ stub with all Merrill fields)
 - [ ] Modality mix per domain per blueprint (~3 canvas / 2 slider / 2 dnd / 1 quiz)
@@ -141,7 +144,7 @@ Attack order per recommendation: 0.x numbers below = PRD epic numbers.
 
 ### Phase 1 exit gate (PRD §7 acceptance)
 - [ ] New-visitor E2E: land → guided → validate → XP, no account, <3 min
-- [ ] 100% picker-visible scenarios blueprint-compliant (allowlist empty)
+- [x] 100% picker-visible scenarios blueprint-compliant (allowlist empty)
 - [ ] Keyboard-only completion for slider/dnd/quiz
 - [ ] Offline reload works for free content
 

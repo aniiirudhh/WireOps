@@ -23,6 +23,29 @@ export const mlopsQuizScenarios: ScenarioCard[] = [
       "q3": ctx.quizAnswers?.["q3"] === "c",
       "q4": ctx.quizAnswers?.["q4"] === "d"
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Your team is about to build its first ML pipeline, and the planning meeting revealed a problem: half the room uses 'training' and 'inference' interchangeably, and someone proposed 'fixing drift' by restarting the server.",
+      role: "You're making sure your own vocabulary is precise before the architecture discussions start.",
+      constraint: "Four load-bearing concepts: training, inference, overfitting, drift. Each one names a distinct failure mode if misunderstood.",
+      question: "Do you know what these four words actually mean — precisely enough to catch when someone uses them wrong?"
+    },
+    activation: {
+      prior_knowledge: "No math required. These are lifecycle concepts: when does learning happen, when does prediction happen, and the two classic ways models go wrong.",
+      mental_model: "A student's life: training is studying, inference is sitting the exam, overfitting is memorizing past papers and failing new questions, and drift is the curriculum changing after graduation while your knowledge stays frozen.",
+      misconception_warning: "Common mistake: conflating overfitting and drift because both mean 'model is wrong'. Overfitting is wrong from day one (learned too narrowly); drift is wrong *over time* (world moved). Different causes, different fixes."
+    },
+    demonstration: {
+      type: "worked_example",
+      content: "Worked example: a spam filter. Training: it studies a year of labeled emails. Inference: it scores each new incoming email. Overfitting: it learned that 'emails from Dave' are spam because Dave spammed the training set. Drift: spammers invent new tactics and last year's patterns slowly stop matching.",
+      caption: "One spam filter, all four concepts."
+    },
+    integration: {
+      summary: "You pinned down the four words every MLOps conversation is built from.",
+      real_world: "Architecture reviews go sideways when these blur — 'just retrain' is the answer to drift, but it makes overfitting worse if the data is the problem. Precise vocabulary is a debugging tool.",
+      tradeoff: "Concept checks feel slow when you want to build. The alternative is discovering mid-incident that the team disagreed on what 'drift' meant.",
+      next_step: "Apply the lifecycle for real, starting with the Sentiment Analysis Data Pipeline.",
+      connects_to: ["sentiment-analysis-data-pipeline"]
+    },
     scene: {
       modality: "quiz",
       title: "ML Lifecycle",

@@ -26,6 +26,29 @@ const configureCdnParameters: ScenarioCard = {
   })) as ObjectiveResolverFn,
   category: "networking",
   modality: "slider",
+  briefing: {
+    situation: "Your CDN is live but configured on defaults. Finance flags the bandwidth bill (origin gets hammered every 60 seconds), and support flags users seeing day-old prices because someone else once cranked TTL to max. Both extremes are losing money.",
+    role: "You're tuning the three dials that decide cost, freshness, and failover behavior.",
+    constraint: "Every dial is a tradeoff with no perfect value: TTL between freshness and bandwidth, failover between false alarms and slow recovery, edge distribution between latency and origin control.",
+    question: "Where is the operating range that keeps content fresh enough, failover fast enough, and the bill sane?"
+  },
+  activation: {
+    prior_knowledge: "You know what a CDN does from the networking canvas scenarios. Tuning is the next skill: the same architecture behaves wildly differently at different parameter values.",
+    mental_model: "A thermostat with three dials, each with misery at both ends: TTL too low = the furnace never rests (origin load); too high = the room temperature is yesterday's (stale content). Failover too twitchy = lights flicker on every blip; too patient = sitting in the dark. The skill is the comfortable middle.",
+    misconception_warning: "Common mistake: believing each parameter has a single 'correct' value to memorize. These are *ranges* chosen against workload — the reasoning that gets you into the range is the skill, not the number."
+  },
+  demonstration: {
+    type: "worked_example",
+    content: "Worked example: a news site sets TTL to 30 minutes — articles update hourly, so staleness is bounded and origin load drops 95%. Failover at 5 seconds rides out single dropped packets but switches before users notice an outage. Edge distribution near 50% serves cacheable content at the edge while dynamic personalization still reaches origin.",
+    caption: "Reason from the workload to the range, never from memory to a magic number."
+  },
+  integration: {
+    summary: "You tuned TTL, failover, and edge distribution into a defensible operating range — balancing three tradeoffs at once.",
+    real_world: "These are literal CloudFront/Cloudflare console fields. The 'day-old prices' incident and the 'origin hammered by 60-second TTL' bill are both real and both common.",
+    tradeoff: "Any tuning is workload-specific: an API needs different TTLs than a photo archive. Parameters need revisiting when traffic patterns change — tuning is maintenance, not setup.",
+    next_step: "See these parameters inside a full topology in Global CDN & Edge Routing.",
+    connects_to: ["global-cdn-edge-routing"]
+  },
   scene: {
     modality: "slider",
     title: "Configure CDN Parameters",
@@ -95,6 +118,29 @@ const classifyCicdPipelineStages: ScenarioCard = {
   })) as ObjectiveResolverFn,
   category: "cicd",
   modality: "dnd",
+  briefing: {
+    situation: "A teammate's PR adds a smoke test that runs *before* the build and a lint step that runs after production deploy. The pipeline passes — green checkmarks everywhere — and catches exactly nothing in the right order.",
+    role: "You're the reviewer who needs to know what belongs in which phase, and why the order isn't decoration.",
+    constraint: "Seven stages, three phases. A stage in the wrong phase isn't a style issue — it changes what failures the pipeline can catch and when.",
+    question: "For each stage: does it prepare the artifact, judge the artifact, or promote the artifact?"
+  },
+  activation: {
+    prior_knowledge: "You've seen pipelines run stages in sequence. The classification skill: every stage answers to one of three jobs — prepare, judge, promote.",
+    mental_model: "Publishing a book: the build phase is writing and typesetting (manuscript exists), the test phase is editing and proofreading (manuscript judged), the deploy phase is printing and shipping to stores (manuscript released). Proofreading after the books shipped is a recall, not a review.",
+    misconception_warning: "Common mistake: placing smoke tests in deploy because they run after a deployment. Their *job* is judging ('did the deploy work?'), so they're test phase — classify by purpose, not by timestamp."
+  },
+  demonstration: {
+    type: "worked_example",
+    content: "Worked example: 'Lint' inspects source — it prepares the artifact's quality before anything is built around it: build phase. 'Integration Test' judges the artifact against real dependencies: test phase. 'Deploy Staging' promotes the artifact somewhere: deploy phase, even though tests will run after it.",
+    caption: "Ask what the stage is FOR, not when it happens to run."
+  },
+  integration: {
+    summary: "You classified pipeline stages by their function — prepare, judge, promote — which is what makes pipeline ordering reviewable.",
+    real_world: "Misordered pipelines really do ship: lint-after-deploy and pre-build smoke tests appear in real repos and silently catch nothing. Reviewers who classify by purpose spot it in seconds.",
+    tradeoff: "Some stages genuinely straddle phases (a post-deploy smoke test is a judge living in deploy territory). Taxonomies guide; the underlying question — what failure does this catch, and is it early enough? — decides.",
+    next_step: "Build the phases you just classified in Basic Pipeline Deploy.",
+    connects_to: ["basic-pipeline-deploy"]
+  },
   scene: {
     modality: "dnd",
     title: "Classify CI/CD Pipeline Stages",
@@ -157,6 +203,29 @@ const classifyIamPermissions: ScenarioCard = {
   })) as ObjectiveResolverFn,
   category: "security",
   modality: "dnd",
+  briefing: {
+    situation: "Access review time: you're handed a list of permissions a service account has accumulated over two years, and the question is simple — 'is any of this dangerous?' The permissions look like alphabet soup: s3:GetObject, iam:PassRole, rds:*.",
+    role: "You're the reviewer who must triage permissions by what they can actually do.",
+    constraint: "Three severity buckets: read-only (sees things), read-write (changes things), admin (changes who can change things, or everything). The innocuous-looking ones are the trap.",
+    question: "Which of these permissions could an attacker turn into full account compromise?"
+  },
+  activation: {
+    prior_knowledge: "From IAM Fundamentals you know policies grant actions. This drill is reading actions and judging blast radius.",
+    mental_model: "House keys: read-only is looking through windows, read-write is a key to a room, admin is the key cabinet itself — and iam:PassRole is the locksmith's license: it doesn't open doors directly, it lets you issue keys. Locksmith licenses live in the admin bucket.",
+    misconception_warning: "Common mistake: judging permissions by how scary the name sounds. iam:PassRole sounds mild and is privilege-escalation gold; rds:* hides a delete inside a wildcard. Severity comes from capability, not vocabulary."
+  },
+  demonstration: {
+    type: "worked_example",
+    content: "Worked example: s3:GetObject reads objects — windows-only: read-only. s3:PutObject creates/overwrites: read-write. iam:PassRole lets a service assume roles — an escalation primitive: admin. rds:* includes DeleteDBInstance behind the wildcard: admin, regardless of how routine the prefix looks.",
+    caption: "Wildcards and Pass/Assume verbs are the reviewer's tripwires."
+  },
+  integration: {
+    summary: "You triaged permissions by blast radius — including the deceptively-named escalation primitives.",
+    real_world: "iam:PassRole misclassification is a documented privilege-escalation path in real AWS breaches, and wildcard grants are the #1 finding in access reviews. This drill is the actual skill auditors use.",
+    tradeoff: "Strict bucketing can over-flag (some wildcards are scoped harmlessly by resource ARN). Severity-first triage errs safe; context refines from there.",
+    next_step: "See least privilege as architecture in IAM Secure Compute.",
+    connects_to: ["iam-secure-compute"]
+  },
   scene: {
     modality: "dnd",
     title: "Classify IAM Permissions",
