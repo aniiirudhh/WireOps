@@ -7,9 +7,7 @@ import { AdminGuard } from "@/components/AdminGuard";
 import { LandingPage } from "@/pages/LandingPage";
 import { ScenarioPickerPage } from "@/pages/ScenarioPickerPage";
 import { CanvasView } from "@/pages/CanvasView";
-import { QuizView } from "@/pages/QuizView";
-import { DnDView } from "@/pages/DnDView";
-import { SliderView } from "@/pages/SliderView";
+import { ChallengeView } from "@/pages/ChallengeView";
 
 const AdminAnalyticsPage = lazy(() =>
   import("@/pages/AdminAnalyticsPage").then((m) => ({ default: m.AdminAnalyticsPage }))
@@ -61,7 +59,7 @@ export function AppRouter({ onGetStarted, canRedirectAuthenticated }: AppRouterP
             path="/challenge/quiz/:id"
             element={
               <AuthGuard>
-                <QuizView />
+                <ChallengeView modality="quiz" />
               </AuthGuard>
             }
           />
@@ -69,7 +67,7 @@ export function AppRouter({ onGetStarted, canRedirectAuthenticated }: AppRouterP
             path="/challenge/dnd/:id"
             element={
               <AuthGuard>
-                <DnDView />
+                <ChallengeView modality="dnd" />
               </AuthGuard>
             }
           />
@@ -77,7 +75,7 @@ export function AppRouter({ onGetStarted, canRedirectAuthenticated }: AppRouterP
             path="/challenge/slider/:id"
             element={
               <AuthGuard>
-                <SliderView />
+                <ChallengeView modality="slider" />
               </AuthGuard>
             }
           />

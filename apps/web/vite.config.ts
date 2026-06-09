@@ -10,7 +10,7 @@ const basePath = process.env["VITE_BASE_PATH"] ?? "/";
 
 export default defineConfig(({ mode }) => ({
   base: basePath,
-  server: process.env["PORT"] ? { port: Number(process.env["PORT"]), strictPort: true } : undefined,
+  server: process.env["PORT"] ? { port: Number(process.env["PORT"]), strictPort: true } : {},
   plugins: [
     react(),
     tailwindcss(),

@@ -1,10 +1,31 @@
-import { json, normalizeEmail, normalizeRole, randomCode, sendLoginCode, storeLoginCode, upsertUser, type Env } from "../../../_shared/auth";
+import {
+  checkRateLimit,
+  isAllowedOrigin,
+  isDebugDeliveryAllowed,
+  json,
+  normalizeEmail,
+  normalizeRole,
+  randomCode,
+  sendLoginCode,
+  storeLoginCode,
+  upsertUser,
+  type Env
+} from "../../../_shared/auth";
 
 export async function onRequestPost(context: { request: Request; env: Env }) {
+  if (!isAllowedOrigin(context.request)) {
+    return json({ ok: false, message: "Invalid request origin." }, { status: 403 });
+  }
+
   const body = (await context.request.json().catch(() => null)) as { email?: string; role?: string } | null;
   const email = body?.email ? normalizeEmail(body.email) : "";
   if (!email.includes("@")) {
     return json({ ok: false, message: "Enter a valid email." }, { status: 400 });
+  }
+
+  const rateLimit = await checkRateLimit(context.env, context.request, email);
+  if (!rateLimit.ok) {
+    return json({ ok: false, message: rateLimit.message }, { status: 429 });
   }
 
   const role = normalizeRole(body?.role);
@@ -12,12 +33,9 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
   await upsertUser(context.env, email, role);
   await storeLoginCode(context.env, email, role, code);
 
-  const debugDelivery = context.env.AUTH_EMAIL_MODE?.toLowerCase() === "stub" || context.env.AUTH_DEBUG_CODES === "true";
-  const delivery = await sendLoginCode(context.env, email, code);
+  const debugDelivery = isDebugDeliveryAllowed(context.env, context.request);
+  const delivery = await sendLoginCode(context.env, email, code, debugDelivery);
   if (!delivery.ok) {
-    if (debugDelivery) {
-      return json({ ok: true, data: { code }, message: "Debug code returned." });
-    }
     return json({ ok: false, message: delivery.message }, { status: 500 });
   }
 

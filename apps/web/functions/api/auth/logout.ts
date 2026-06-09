@@ -1,6 +1,10 @@
-import { clearSessionCookie, json, readCookie, type Env } from "../../../_shared/auth";
+import { clearSessionCookie, isAllowedOrigin, json, readCookie, type Env } from "../../../_shared/auth";
 
 export async function onRequestPost(context: { request: Request; env: Env }) {
+  if (!isAllowedOrigin(context.request)) {
+    return json({ ok: false, message: "Invalid request origin." }, { status: 403 });
+  }
+
   const token = readCookie(context.request, "wireops_session");
   if (token) {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));

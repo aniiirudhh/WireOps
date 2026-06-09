@@ -13,7 +13,6 @@ export { MonitorNode } from "./components/nodes/MonitorNode";
 
 export { useAuthStore } from "./stores/useAuthStore";
 export { useProgressStore } from "./stores/useProgressStore";
-export { useCollabStore } from "./stores/useCollabStore";
 export {
   useScenarioStore,
   registerScenarios,
@@ -79,8 +78,6 @@ export {
   type LoginPayload,
   type NodeConfigInput
 } from "./schemas/simulationSchemas";
-
-export { sceneMachine } from "./xstate/sceneMachine";
 
 export * from "./utils/nodePerformance";
 

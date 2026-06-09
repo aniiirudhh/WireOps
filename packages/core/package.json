@@ -38,7 +38,6 @@
     "framer-motion": "12.35.0",
     "lucide-react": "0.577.0",
     "recharts": "3.7.0",
-    "xstate": "5.28.0",
     "zod": "4.3.6",
     "zustand": "5.0.11"
   },

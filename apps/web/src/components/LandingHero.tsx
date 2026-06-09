@@ -191,7 +191,7 @@ export const LandingHero = memo(function LandingHero({ onGetStarted }: LandingHe
               <HeroPreview />
               <div className="feat-stack" style={{ marginTop: 18 }}>
                 {FEATURES.map((f) => {
-                  const Icon = ICONS[f.icon];
+                  const Icon = ICONS[f.icon] ?? ArrowRight;
                   return (
                     <div className="feat-row" key={f.t}>
                       <div className="feat-icon" style={{ background: `color-mix(in oklab, ${f.color} 18%, transparent)`, color: f.color, border: `1px solid color-mix(in oklab, ${f.color} 35%, transparent)` }}>
@@ -243,7 +243,7 @@ export const LandingHero = memo(function LandingHero({ onGetStarted }: LandingHe
         <div className="scen-grid">
           {featured.map((s) => {
             const meta = catMeta(s.category);
-            const Icon = ICONS[meta.icon];
+            const Icon = ICONS[meta.icon] ?? ArrowRight;
             const diff = getDifficulty(s.xpReward, s.difficulty);
             return (
               <button className="scen-card" key={s.id} onClick={() => pickScenario(s)} style={{ ["--c" as string]: meta.color, textAlign: "left" }}>

@@ -15,7 +15,7 @@ Rules:
 ## Mission & Product Intent
 Fully client-side, gamified learning app for cloud, DevOps, Docker/K8s, and AI/ML lifecycle simulations.
 Main app = `apps/web`. Storybook is dev-only.
-Must remain deployable as a pure static Cloudflare Pages site — zero backend required.
+Deployment model: Cloudflare Pages static site + optional Pages Functions backend (`apps/web/functions/` — D1-backed email-code auth). The app MUST remain fully functional without the backend: when `/api/auth/*` is unavailable, the in-memory/localStorage fallback adapter takes over. "Admin" role is a client-side UI gate only (cosmetic) — no server-side authorization exists.
 
 ## Non-Negotiables (NEVER violate)
 - Keep glassy, atmospheric, cinematic dark-first theme (light toggle allowed).

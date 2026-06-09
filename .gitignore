@@ -35,3 +35,9 @@ pnpm-debug.log*
 # Generated graphs / reports
 graphify-out/
 node-compile-cache/
+
+# generated declarations must not live in src (build emits to dist)
+packages/*/src/**/*.d.ts
+packages/*/src/**/*.d.ts.map
+!packages/*/src/**/env.d.ts
+!packages/*/src/**/global.d.ts

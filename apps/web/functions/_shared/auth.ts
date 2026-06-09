@@ -33,6 +33,76 @@ interface EmailService {
 const CODE_TTL_MINUTES = 10;
 const SESSION_TTL_DAYS = 7;
 const COOKIE_NAME = "wireops_session";
+const RATE_LIMIT_WINDOW_MINUTES = 10;
+const RATE_LIMIT_MAX_PER_EMAIL = 3;
+const RATE_LIMIT_MAX_PER_IP = 10;
+
+function isLocalRequest(request: Request) {
+  try {
+    const hostname = new URL(request.url).hostname;
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
+// Debug code delivery (codes echoed in responses/logs) is only honored on
+// localhost — a stray AUTH_DEBUG_CODES/stub env var in production must never
+// turn into an auth bypass.
+function isDebugDeliveryAllowed(env: Env, request: Request) {
+  if (!isLocalRequest(request)) return false;
+  return env.AUTH_EMAIL_MODE?.toLowerCase() === "stub" || env.AUTH_DEBUG_CODES === "true";
+}
+
+// CSRF guard: state-changing auth endpoints only accept requests whose Origin
+// (when present) matches the request host. SameSite=Lax covers cookies; this
+// blocks credentialed cross-origin fetches.
+function isAllowedOrigin(request: Request) {
+  const origin = request.headers.get("Origin");
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === new URL(request.url).host;
+  } catch {
+    return false;
+  }
+}
+
+async function ensureRateLimitTable(env: Env) {
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS auth_rate_limits (
+       key TEXT NOT NULL,
+       created_at TEXT NOT NULL
+     )`
+  ).run();
+}
+
+async function checkRateLimit(env: Env, request: Request, email: string) {
+  await ensureRateLimitTable(env);
+  const windowStart = new Date(Date.now() - RATE_LIMIT_WINDOW_MINUTES * 60 * 1000).toISOString();
+  await env.DB.prepare(`DELETE FROM auth_rate_limits WHERE created_at < ?1`).bind(windowStart).run();
+
+  const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const ipKey = `ip:${await sha256(ip)}`;
+  const emailKey = `email:${email}`;
+
+  const counts = await env.DB.prepare(
+    `SELECT
+       SUM(CASE WHEN key = ?1 THEN 1 ELSE 0 END) AS email_count,
+       SUM(CASE WHEN key = ?2 THEN 1 ELSE 0 END) AS ip_count
+     FROM auth_rate_limits
+     WHERE created_at >= ?3`
+  ).bind(emailKey, ipKey, windowStart).first<{ email_count: number | null; ip_count: number | null }>();
+
+  if ((counts?.email_count ?? 0) >= RATE_LIMIT_MAX_PER_EMAIL || (counts?.ip_count ?? 0) >= RATE_LIMIT_MAX_PER_IP) {
+    return { ok: false as const, message: "Too many code requests. Try again later." };
+  }
+
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO auth_rate_limits (key, created_at) VALUES (?1, ?3), (?2, ?3)`
+  ).bind(emailKey, ipKey, now).run();
+  return { ok: true as const };
+}
 
 function json(data: unknown, init?: ResponseInit) {
   return new Response(JSON.stringify(data), {
@@ -138,17 +208,16 @@ function createResendEmailService(env: Env): EmailService {
   };
 }
 
-function getEmailService(env: Env): EmailService {
-  const mode = env.AUTH_EMAIL_MODE?.toLowerCase();
-  if (mode === "stub" || env.AUTH_DEBUG_CODES === "true") {
+function getEmailService(env: Env, debugDeliveryAllowed: boolean): EmailService {
+  if (debugDeliveryAllowed) {
     return createConsoleStubEmailService();
   }
 
   return createResendEmailService(env);
 }
 
-async function sendLoginCode(env: Env, email: string, code: string) {
-  return getEmailService(env).sendLoginCode(email, code);
+async function sendLoginCode(env: Env, email: string, code: string, debugDeliveryAllowed: boolean) {
+  return getEmailService(env, debugDeliveryAllowed).sendLoginCode(email, code);
 }
 
 async function storeLoginCode(env: Env, email: string, role: UserRole, code: string) {
@@ -219,7 +288,10 @@ async function fetchSession(env: Env, token: string) {
 
 export {
   COOKIE_NAME,
+  checkRateLimit,
   clearSessionCookie,
+  isAllowedOrigin,
+  isDebugDeliveryAllowed,
   cookieAttrs,
   consumeLoginCode,
   createSession,

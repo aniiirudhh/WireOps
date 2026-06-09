@@ -1,6 +1,10 @@
-import { createSession, consumeLoginCode, json, normalizeEmail, setSessionCookie, type Env } from "../../../_shared/auth";
+import { createSession, consumeLoginCode, isAllowedOrigin, json, normalizeEmail, setSessionCookie, type Env } from "../../../_shared/auth";
 
 export async function onRequestPost(context: { request: Request; env: Env }) {
+  if (!isAllowedOrigin(context.request)) {
+    return json({ ok: false, message: "Invalid request origin." }, { status: 403 });
+  }
+
   const body = (await context.request.json().catch(() => null)) as { email?: string; code?: string } | null;
   const email = body?.email ? normalizeEmail(body.email) : "";
   const code = body?.code?.trim() ?? "";

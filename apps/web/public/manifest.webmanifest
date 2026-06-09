@@ -1,0 +1,18 @@
+{
+  "name": "WireOps",
+  "short_name": "WireOps",
+  "description": "Gamified, fully client-side learning simulator for cloud, DevOps, Docker/K8s, and MLOps.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

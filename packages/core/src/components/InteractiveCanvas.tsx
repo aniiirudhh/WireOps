@@ -29,7 +29,6 @@ import { RDSNode } from "./nodes/RDSNode";
 import { RedisNode } from "./nodes/RedisNode";
 import { S3Node } from "./nodes/S3Node";
 import { VPCNode } from "./nodes/VPCNode";
-import { useCollabStore } from "../stores/useCollabStore";
 import { useProgressStore } from "../stores/useProgressStore";
 import { sanitizeScenePayload, type InfraEdge, type InfraNode, type ScenePayload } from "../types/simulation";
 
@@ -131,20 +130,11 @@ function InteractiveCanvasInner({ initialScene, className, readOnly = false, onS
     return map;
   }, [deferredEdges]);
 
-  const highlightNode = useCollabStore((state) => state.highlightNode);
-  const clearHighlight = useCollabStore((state) => state.clearHighlight);
-  const collabInitialize = useCollabStore((state) => state.initialize);
-  const collabDestroy = useCollabStore((state) => state.destroy);
-  const highlightedNodeId = useCollabStore((state) => state.highlightedNodeId);
+  const [highlightedNodeId, setHighlightedNodeId] = useState<string | null>(null);
+  const highlightNode = useCallback((nodeId: string) => setHighlightedNodeId(nodeId), []);
+  const clearHighlight = useCallback(() => setHighlightedNodeId(null), []);
 
   const addXP = useProgressStore((state) => state.addXP);
-
-  useEffect(() => {
-    collabInitialize();
-    return () => {
-      collabDestroy();
-    };
-  }, [collabDestroy, collabInitialize]);
 
   useEffect(() => {
     if (!initialScene) return;
