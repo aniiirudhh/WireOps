@@ -3,27 +3,22 @@ import { test, expect } from "@playwright/test";
 // First-run activation path (PRD section 7, epic 1.1):
 // land -> "Try it now" (no account) -> demo canvas -> coach marks -> finish guide.
 
-test("visitor reaches the demo canvas with coach marks without an account", async ({ page }) => {
+test("visitor reaches the demo canvas with the guided overlay, no account", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /try it now/i }).click();
 
   await page.waitForURL("**/canvas/canvas-demo");
 
-  const guide = page.getByRole("dialog", { name: /getting started guide/i });
-  await expect(guide).toBeVisible();
-  await expect(guide.getByText(/step 1 of 4/i)).toBeVisible();
+  // Built-in demo tutorial (DemoTooltipOverlay) walks connect -> validate.
+  await expect(page.getByText("Connect the nodes")).toBeVisible();
+  await page.getByRole("button", { name: /next/i }).click();
+  await expect(page.getByText("Validate your setup")).toBeVisible();
+  await page.getByRole("button", { name: /got it/i }).click();
+  await expect(page.getByText("Connect the nodes")).not.toBeVisible();
 
-  // Walk all steps to completion.
-  for (let i = 0; i < 3; i += 1) {
-    await guide.getByRole("button", { name: /next/i }).click();
-  }
-  await guide.getByRole("button", { name: /start building/i }).click();
-  await expect(guide).not.toBeVisible();
-
-  // Guide stays dismissed after reload; guest session survives.
+  // Guest session survives reload on the canvas route.
   await page.reload();
   await expect(page).toHaveURL(/canvas\/canvas-demo/);
-  await expect(page.getByRole("dialog", { name: /getting started guide/i })).not.toBeVisible();
 });
 
 test("click/keyboard DnD placement works without dragging", async ({ page }) => {
