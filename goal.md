@@ -1,190 +1,78 @@
-# WireOps — Critical Product Audit & Override Goal (2026-06-10)
+# WireOps — Engineering Tracker
 
-> Replaces prior hardening checklist. This is an honest, critical assessment of WireOps
-> as a finished product: what it is, what's broken, what's bloated, and what must change.
-> CLAUDE.md non-negotiables remain in force.
+> Execution tracker for [PRD.md](PRD.md). PRD is the product source of truth; this file
+> tracks engineering status only. Reference PRD section numbers in every entry.
+> Previous audit + workplan: see git history of this file (commit 3e4468f and earlier).
 
----
+## Status
 
-## 1. Verdict (TL;DR)
+| Phase | PRD § | Status |
+|---|---|---|
+| 0 — Foundation Hardening | §6 | IN PROGRESS |
+| 1 — Core Loop Excellence | §7 | not started |
+| 2 — Accounts & Progress | §8 | not started |
+| 3 — Engagement & Retention | §9 | not started |
+| 4 — Monetization | §10 | not started |
+| 5 — Collaboration & B2B | §11 | not started |
+| 6 — Scale & Polish | §12 | not started |
 
-WireOps is a well-engineered **prototype**, not a finished product. The core loop
-(pick scenario → interact via modality → validate → earn XP) works and the validation
-pipeline is clean. But the project has three structural problems:
+## Pre-PRD work already landed (audit pass, commit 3e4468f)
 
-1. **Identity contradiction** — docs say "pure static, zero backend" while
-   `apps/web/functions/` ships a full Cloudflare Pages Functions auth backend (D1,
-   sessions, email codes). The product is neither honestly static nor a real
-   multi-user platform. Pick one.
-2. **Content breadth over depth** — ~60% of the 18k LOC is declarative scenario data
-   across 20+ category files, but only ~4 test files cover the engine. Content has
-   outpaced the platform that delivers it.
-3. **Half-built features carried as live code** — collab store, xstate scene machine,
-   admin analytics — none reachable or valuable to an end user today.
+- [x] Auth security: rate limiting, localhost-only debug codes, Origin checks (PRD §6 / 0.3 partial)
+- [x] Dead code removed: useCollabStore, xstate, committed src .d.ts artifacts
+- [x] Slider/DnD/Quiz views merged into ChallengeView
+- [x] Modality validation tests (10 tests; suite 59 green)
+- [x] PWA manifest + icon (service worker pending — PRD §7 / 1.5)
+- [x] CI: build + typecheck + test on push/PR (PRD §6 / 0.1 partial)
+- [x] CLAUDE.md deployment-model claim corrected
 
-It is not yet a product someone would return to daily. It is a strong engine plus a
-content library plus several abandoned side quests.
+## Phase 0 — Foundation Hardening (PRD §6)
 
----
+Attack order per recommendation: 0.x numbers below = PRD epic numbers.
 
-## 2. Security Findings
+### 0.1 CI/CD maturity
+- [ ] D1 migrations as versioned SQL in `migrations/`; baseline captures current prod
+      schema incl. `auth_rate_limits`; applied via wrangler in CI  ← **FIRST: riskiest unknown**
+- [ ] Playwright E2E job in CI
+- [ ] Bundle-size budget check (initial JS ≤ 350 KB gzip)
+- [ ] Dependency audit gate (fail on high/critical in shipped deps)
+- [ ] Staging deploy per PR (Pages preview); prod deploy from main only; retire `dev.py deploy`
 
-### Real issues (fix)
-- **S1 — No rate limiting on `/api/auth/request-code`.** Any caller can spam
-  arbitrary emails → email bombing via Resend + unbounded D1 `login_codes` rows.
-  Code-verify has an 8-attempt cap, but code-request has none. Add per-email and
-  per-IP throttling (D1 count in window or Turnstile) before this endpoint is live.
-- **S2 — `AUTH_DEBUG_CODES` / `AUTH_EMAIL_MODE=stub` returns the login code in the
-  HTTP response.** One misconfigured env var in prod = full auth bypass. Gate debug
-  delivery on a non-production check, not just an env flag.
-- **S3 — No CSRF token on auth POSTs.** SameSite=Lax mitigates most of it, but the
-  endpoints accept any origin's fetch with credentials. Add Origin/Referer check.
-- **S4 — Admin gating is client-only.** `AdminGuard` checks `role` from a
-  localStorage-restorable store; the Supabase analytics panel trusts the anon key +
-  client role. Anyone can self-grant Admin in devtools. Server-side RLS or accept
-  that "admin" is cosmetic and label it so.
+### 0.2 Test debt
+- [ ] Adapter fallback chain tests (cloudflare → inMemory on endpoint-unavailable)
+- [ ] Playwright E2E: guest loop — load scenario → solve (one per modality) → validate
+      → XP → reload persists
+- [ ] Coverage reporting in CI; ratchet, never regress (target ≥ 80% engine packages)
 
-### Acceptable (documented, keep)
-- localStorage XP/session tampering: clamped on hydrate; stakes are cosmetic XP. Fine.
-- No XSS sinks (`dangerouslySetInnerHTML`/`innerHTML`/`eval` absent); shared scenes
-  decode through `scenePayloadSchema.safeParse`. Good.
-- CSP/security headers via `_headers`; console.log stripped in prod. Good.
-- Build-chain dev-dep vulns (vite/postcss/ws) not in shipped bundle. Tracked.
+### 0.3 Security baseline
+- [x] Rate limiting, origin checks, debug-code gating
+- [ ] Structured auth audit log in D1
+- [ ] Session revocation on role change
+- [ ] Automated security-headers check in CI
+- [ ] `docs/security/threat-model.md` (hard gate before Phase 4)
 
----
+### 0.4 Content canon migration (decision: blueprint/redesigned canonical — PRD §17)
+- [ ] Inventory + tag every scenario `blueprint` vs `legacy`
+- [ ] Legacy with redesigned equivalent → removed from picker
+- [ ] Legacy without equivalent → migration queue for Phase 1
+- [ ] CI check: picker-visible scenarios must have blueprint fields
+      (briefing/activation/demonstration/integration)
 
-## 3. Dead / Vestigial Code (delete or finish)
+### 0.5 Observability v0
+- [ ] Client error telemetry (privacy-respecting, no PII)
+- [ ] Functions 5xx alerting
+- [ ] "Crash-free session" metric instrumented (baseline for PRD §3 KPIs)
 
-- **`useCollabStore.ts` (149 LOC)** — collab presence store wired into
-  InteractiveCanvas but no transport, no second user can ever appear. Delete or
-  build real sync; today it's dead weight in every canvas render.
-- **`xstate/sceneMachine.ts` + the `xstate@5` dependency** — exported from core
-  index but the app drives scenes through Zustand, not the machine. Removing it
-  drops an entire runtime dependency from the bundle.
-- **Committed build artifacts in `src/`** — `*.d.ts` / `*.d.ts.map` files sit inside
-  `packages/*/src` (e.g. `simulationSchemas.d.ts` 226 lines, `useCollabStore.d.ts.map`,
-  `auth/src/index.d.ts`). These are compiler output polluting source, confusing
-  graphify, and inviting drift. Delete from src, emit only to dist, gitignore.
-- **`dev.py` leaks into the knowledge graph as god node** — `run()`, `cmd_*()`
-  dominate graphify's top-10. Exclude tooling from graph corpus or the report is
-  measuring the deploy script, not the product.
-- **Admin analytics (`SupabaseAnalyticsPanel`, XPHistoryChart, ScenarioCompletionChart)**
-  — depends on Supabase env vars that are never set in the static deployment; renders
-  a "set env vars" placeholder. Either ship Supabase for real (with RLS, see S4) or
-  cut the whole `admin/` tree and the `recharts` usage that comes with it in app code.
-- **Duplicate scenario generations** — `cloud-beginner/intermediate/advanced` AND
-  `redesigned/cloud.ts` AND `cloud/challenges.ts` + `cloud/quizzes.ts` coexist.
-  Decide which generation is canonical per blueprint; archive the rest. Same risk
-  brewing for cicd (`cicd.ts` vs `redesigned/cicd.ts`).
+### Phase 0 exit gate (PRD §6 acceptance)
+- [ ] CI blocks merge on: typecheck, unit, E2E, coverage ratchet, bundle budget, audit
+- [ ] Staging env with own D1 + secrets; deploy flow documented
+- [ ] `migrations/` is single source of schema truth
+- [ ] Zero unflagged legacy scenarios in catalog
 
----
+## Guardrails (CLAUDE.md non-negotiables, as amended by PRD §13.1)
 
-## 4. Architecture Assessment
-
-**Good:** monorepo split (core/scenarios/auth) is right-sized; single
-`validateScenario` pipeline branching on modality; clean payload vs render-time edge
-separation; adapter pattern for auth/sync with local fallback; zod at the share-link
-boundary; all files under the 800-line cap.
-
-**Lean score: B-.** The engine (~6k LOC) is lean. The fat is:
-- Scenario data files (~10k LOC) — fine as data, but the per-file boilerplate
-  (catalog entry + objectiveResolver + SCENARIO_IDS + category re-export, four
-  places per scenario) is a manual N-way sync that WILL drift. A single
-  `defineScenario()` registration that derives all four would remove an entire
-  class of future bugs.
-- Three view wrappers (`SliderView`/`DnDView`/`QuizView`, ~150 LOC each) are
-  near-identical shells around `useValidation` — collapse into one
-  `ChallengeView` with a modality switch.
-
-**2026 standards check:** React 19, Vite 6, Tailwind 4, Zustand 5, TS 5.9 — stack is
-current. Gaps vs 2026 baseline: react-router still on 6.x (v7 migration tracked),
-no error/performance telemetry (even privacy-friendly, client-only), no PWA/offline
-manifest despite being a fully-local app (cheap win), no Lighthouse/CI budget gates.
-
----
-
-## 5. Functionality & Product Gaps
-
-- **Test coverage is the biggest functional risk.** 4 test files for the whole
-  engine; zero tests for slider/dnd/quiz validation branches, zero E2E for the core
-  loop, zero tests on the auth fallback chain (cloudflare→inMemory adapter swap).
-  The 80% coverage standard in CLAUDE.md is aspirational fiction right now.
-- **Progression is shallow.** XP and levels exist but there's no spaced-repetition,
-  no streaks, no "next recommended scenario," no failure remediation path. The
-  blueprint's Merrill-based DEMONSTRATION/INTEGRATION phases exist in content but
-  the app doesn't enforce reading them — a user can spam Validate.
-- **No analytics on learning itself** (even local): which objectives fail most,
-  time-to-validate, retry counts. Dexie already stores sessions/xpEvents; nothing
-  reads them back into the UX.
-- **Auth flow is a maze:** Supabase adapter + Cloudflare adapter + inMemory adapter +
-  localStorage fallback session. Four code paths, one of which (Supabase) appears
-  unconfigured anywhere. Collapse to two: Cloudflare (when deployed with D1) and
-  local fallback. Delete the Supabase auth adapter unless it has a deployment.
-
----
-
-## 6. Override Goal — Ordered Workplan
-
-### Phase A — Decide identity (blocks everything)
-- [x] A1. DECIDED: (b) hosted product — backend kept (D1 auth already built and
-      deployed); local fallback remains mandatory. CLAUDE.md mission updated to
-      describe the real deployment model (static + optional Pages Functions).
-
-### Phase B — Security (backend kept)
-- [x] B1. Rate-limit `request-code`: 3/10min per email, 10/10min per IP via
-      lazily-created `auth_rate_limits` D1 table (`checkRateLimit` in `_shared/auth.ts`).
-- [x] B2. Debug code delivery (`AUTH_DEBUG_CODES`/stub) now only honored when the
-      request hostname is localhost (`isDebugDeliveryAllowed`); failed real email
-      delivery no longer falls back to echoing the code.
-- [x] B3. Origin check (`isAllowedOrigin`) on request-code, verify-code, logout.
-- [x] B4. "Admin" demoted to cosmetic: documented in CLAUDE.md + AdminGuard comment.
-      Server-side RLS remains future work if multi-user analytics ever ships.
-
-### Phase C — Delete dead weight
-- [x] C1. `useCollabStore` removed; canvas highlight is now local component state.
-- [x] C2. xstate `sceneMachine` + xstate dependency removed from @wireops/core.
-- [x] C3. Generated `.d.ts`/`.d.ts.map` purged from all `src/` dirs; gitignored
-      (env.d.ts/global.d.ts exempt).
-- [~] C4. DEFERRED — scenario generations coexist intentionally (CLAUDE.md notes
-      `high-availability-canvas` rename to avoid collision); picking a canonical set
-      is a content decision for the author, not a refactor.
-- [x] C5. `dev.py` excluded from graphify corpus (`.graphifyignore`).
-
-### Phase D — Consolidate engine
-- [x] D1. ALREADY DONE upstream: `registerScenarios(allScenarios)` is a single
-      registration that derives scenario IDs, catalog, and resolvers; the manual
-      SCENARIO_IDS sync no longer exists. CLAUDE.md rule was stale.
-- [x] D2. Slider/DnD/Quiz views merged into `pages/ChallengeView.tsx` (modality prop);
-      three ~150-line shells deleted.
-- [x] D3. ALREADY DONE upstream: only `cloudflareAuthAdapter` + `inMemoryAuthAdapter`
-      exist (the Supabase auth adapter ref was a stale generated `.d.ts`). Supabase
-      sync adapter stays behind the SyncAdapter boundary with noop fallback.
-
-### Phase E — Earn "product" status
-- [x] E1 (partial). Added `modalityValidation.test.ts`: slider/dnd/quiz validation
-      branches + commit semantics (10 tests; suite now 59). Remaining: adapter
-      fallback chain test, Playwright E2E of learn-validate-XP loop.
-- [ ] E2. DEFERRED — surface Dexie learning analytics; needs UX design that respects
-      the player-panel non-negotiable.
-- [~] E3. Recommended-next exists via DebriefPanel `connects_to`. Streaks deferred
-      (UI placement constrained by player-panel rule).
-- [x] E4. PWA manifest + SVG app icon + theme-color added. Offline service worker
-      deferred (needs cache-invalidation strategy decision).
-- [x] E5. CI workflow `.github/workflows/ci.yml`: install → build → typecheck → test
-      on push/PR. Bundle-size budget still to add.
-
-### Bonus fixes landed during this pass
-- [x] Fixed pre-existing web typecheck failures that broke `pnpm build` on HEAD:
-      `LandingHero.tsx` possibly-undefined ICONS lookup, `vite.config.ts` server
-      type error.
-
----
-
-## 7. What NOT to do
-
-- Do not add more scenario categories until Phase C4 + D1 land — every new scenario
-  currently multiplies the 4-way registration drift risk.
-- Do not bolt on more half-features (collab, admin dashboards) before the core
-  learning loop has tests and retention mechanics.
-- Do not violate CLAUDE.md non-negotiables (manual-first validation, XP only in
-  `handleValidateScenario`, local fallback always works).
+- XP only in `handleValidateScenario` (commit && isValid); manual-first validation
+- Free content always works without backend / offline
+- Player panel stays progress-bar mode; new mechanics get own surfaces
+- Store actions must not throw from React effects
+- Scenario registration single-path via `registerScenarios`; blueprint fields mandatory
