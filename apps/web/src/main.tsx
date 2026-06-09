@@ -6,9 +6,11 @@ import "./index.css";
 import "./styles/wireops-design.css";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { assertScenarioCatalogReady, logger } from "@wireops/core";
+import { initTelemetry } from "@/lib/telemetry";
 import "@wireops/scenarios";
 
 assertScenarioCatalogReady();
+initTelemetry();
 
 document.documentElement.classList.add("dark");
 

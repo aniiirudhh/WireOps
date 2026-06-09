@@ -3,6 +3,7 @@ import {
   isAllowedOrigin,
   isDebugDeliveryAllowed,
   json,
+  logAuthEvent,
   normalizeEmail,
   normalizeRole,
   randomCode,
@@ -25,6 +26,7 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
 
   const rateLimit = await checkRateLimit(context.env, context.request, email);
   if (!rateLimit.ok) {
+    await logAuthEvent(context.env, context.request, "code_rate_limited", email);
     return json({ ok: false, message: rateLimit.message }, { status: 429 });
   }
 
@@ -33,6 +35,7 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
   await upsertUser(context.env, email, role);
   await storeLoginCode(context.env, email, role, code);
 
+  await logAuthEvent(context.env, context.request, "code_requested", email);
   const debugDelivery = isDebugDeliveryAllowed(context.env, context.request);
   const delivery = await sendLoginCode(context.env, email, code, debugDelivery);
   if (!delivery.ok) {

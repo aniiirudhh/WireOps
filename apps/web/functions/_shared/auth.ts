@@ -256,12 +256,49 @@ async function consumeLoginCode(env: Env, email: string, code: string) {
   return { ok: true, role: row.role };
 }
 
+// Role is set once at first signup and never updated from client input afterwards —
+// otherwise any caller could silently escalate an existing account by re-requesting
+// a code with role: "Admin". Role changes are a Phase 2 server-side concern.
 async function upsertUser(env: Env, email: string, role: UserRole) {
   await env.DB.prepare(
     `INSERT INTO users (email, role, created_at, updated_at, last_login_at)
      VALUES (?1, ?2, ?3, ?3, ?3)
-     ON CONFLICT(email) DO UPDATE SET role = excluded.role, updated_at = excluded.updated_at, last_login_at = excluded.last_login_at`
+     ON CONFLICT(email) DO UPDATE SET updated_at = excluded.updated_at, last_login_at = excluded.last_login_at`
   ).bind(email, role, new Date().toISOString()).run();
+}
+
+// Revoke every active session for a user (used on role change / account actions).
+async function revokeUserSessions(env: Env, email: string) {
+  await env.DB.prepare(
+    `UPDATE sessions SET revoked_at = ?1 WHERE email = ?2 AND revoked_at IS NULL`
+  ).bind(new Date().toISOString(), email).run();
+}
+
+type AuthAuditEvent =
+  | "code_requested"
+  | "code_rate_limited"
+  | "login_success"
+  | "login_failed"
+  | "logout"
+  | "sessions_revoked";
+
+// Best-effort structured audit log — never lets logging failures break auth flows.
+async function logAuthEvent(
+  env: Env,
+  request: Request,
+  event: AuthAuditEvent,
+  email: string | null,
+  detail?: string
+) {
+  try {
+    const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+    await env.DB.prepare(
+      `INSERT INTO auth_audit_log (event, email, ip_hash, detail, created_at)
+       VALUES (?1, ?2, ?3, ?4, ?5)`
+    ).bind(event, email, await sha256(ip), detail ?? null, new Date().toISOString()).run();
+  } catch {
+    // swallow — audit logging must not take down the auth path
+  }
 }
 
 async function createSession(env: Env, email: string, role: UserRole) {
@@ -292,6 +329,8 @@ export {
   clearSessionCookie,
   isAllowedOrigin,
   isDebugDeliveryAllowed,
+  logAuthEvent,
+  revokeUserSessions,
   cookieAttrs,
   consumeLoginCode,
   createSession,
