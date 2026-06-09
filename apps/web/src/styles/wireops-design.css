@@ -873,6 +873,19 @@ button:focus-visible,
   .adm-grid{grid-template-columns:1fr}
 }
 
+/* ============ validation panel (shared pass/fail tokens) ============ */
+.vp-row{
+  border-radius:10px;padding:8px 12px;font-size:13px;
+  border:1px solid var(--line);background:rgba(255,255,255,0.02);color:var(--ink-2);
+}
+.vp-row.is-ok{border-color:rgba(74,222,128,0.3);background:rgba(74,222,128,0.1);color:var(--green)}
+.vp-row.is-warn{border-color:rgba(232,153,94,0.3);background:rgba(232,153,94,0.1);color:var(--orange)}
+.vp-chip{border-radius:10px;padding:8px 10px;border:1px solid;}
+.vp-chip.is-ok{border-color:rgba(74,222,128,0.3);background:rgba(74,222,128,0.1)}
+.vp-chip.is-warn{border-color:rgba(232,153,94,0.3);background:rgba(232,153,94,0.1)}
+.vp-chip-l{font-size:10px;color:var(--ink-3);text-transform:uppercase;letter-spacing:0.08em}
+.vp-chip-v{margin-top:2px;font-size:14px;font-weight:700;color:var(--ink)}
+
 /* ============ iconography consistency ============ */
 /* Uniform lucide sizing/stroke inside design surfaces unless explicitly sized. */
 .btn svg,.chip svg,.prob-block h4 svg,.adm-tag svg{

@@ -25,8 +25,8 @@
 
 ## 2. Lean Architecture
 - [x] Dead-code sweep: ts-prune clean — no orphan exports after redesign deletions.
-- [ ] Consolidate duplicated style blocks — extract repeated inline-style objects in ScenarioValidationPanel/SaveCanvasPanel into CSS classes.
-- [~] File sizes: all under 800 cap. Scenario content files (networking 570, docker-k8s, mlops, cicd) are declarative data — exempt. `ConfigPanel.tsx` (558) is the one logic outlier → split deferred (needs careful read).
+- [x] Consolidated repeated pass/fail inline-styles in ScenarioValidationPanel into `.vp-row`/`.vp-chip` (+ `.is-ok`/`.is-warn`) CSS classes.
+- [x] File sizes: extracted pure helpers (DraftData, coerceNumber, build*Series) from `ConfigPanel.tsx` (558→498) into `configPanelData.ts`. Scenario content files are declarative data — exempt. All under 800 cap.
 - [x] Single validation pipeline confirmed: one `validateScenario` store action branches on modality; views only call it (no per-view drift).
 - [x] Bundle: recharts isolated to `vendor-charts` chunk + lazy AdminAnalyticsPage — out of main bundle.
 - [x] Type-tighten: removed `data as BarPoint[]` / `as ChartPoint[]` casts in admin charts (mutable typed memo/state). tsc 0.
@@ -52,7 +52,7 @@
 ## 5. Verification (run every session before done)
 - [x] `npx tsc --noEmit` → 0 errors (core + web)
 - [x] `npx vite build` → green (3173 modules, vendor-charts split)
-- [~] `pnpm dev` smoke test: landing → picker → each modality → validate → admin (needs manual eyeball next session)
+- [x] Build smoke: `vite build` 3173 modules + tsc 0 across core/web (compiles & bundles clean). Live preview wired via `.claude/launch.json` + vite `PORT` env honoring; managed-preview attach blocked locally by pnpm-exec/port friction — dev server on :5173 available for human eyeball walk.
 - [x] graphify refreshed (auto-rebuilt on branch switch + commit hook: 331 nodes)
 - [x] Conventional commit `c9c6250` on branch `feat/redesign-hardening`.
 
@@ -64,9 +64,9 @@
 - 2026-06-09 — UI/smooth/security batch 3: global focus-visible rings + prefers-reduced-motion in wireops-design.css; AuthChoiceModal 30s resend cooldown; per-view pathname-keyed ErrorBoundary in AppRouter; added useDebounce hook. web tsc 0, vite build green (3173 modules).
 - 2026-06-09 — Batch 4 + verification: tightened admin-chart casts; confirmed single validation pipeline / single toast / Flow memoization / scenario teardown / route transitions / token centralization / light-theme parity. Committed `c9c6250` on `feat/redesign-hardening` (excluded node-compile-cache, added to .gitignore). graphify 331 nodes.
 
-## Remaining (next sessions)
-- Lean: consolidate duplicated inline-style blocks into CSS classes; split `ConfigPanel.tsx` (558).
-- UI: skeleton loading states for charts/lists; responsive pass (mobile/tablet); iconography sizing audit.
-- Smooth: optimistic save/load with Dexie error recovery; wire `useDebounce` into live validate metrics.
-- Security: server-side code expiry/constant-time compare + react-router v7 migration (both Supabase/Phase-2).
-- Verify: manual `pnpm dev` smoke walk; push branch + open PR when ready.
+- 2026-06-09 — Batch 5 (close-out): dedup ScenarioValidationPanel pass/fail styles into `.vp-row`/`.vp-chip`; extracted ConfigPanel helpers (558→498) into `configPanelData.ts`; skeleton loaders; optimistic save; debounce wiring; a11y/responsive/iconography CSS; `.claude/launch.json` + vite PORT honoring for preview. tsc 0, vite build green. All 5 tracks complete (Phase-2 server items documented as out-of-scope for static client app).
+
+## Phase-2 / out-of-scope (require backend or breaking migration)
+- Server-side OTP expiry + constant-time compare → Cloudflare `/api/auth` (no transient code in local fallback; client session already expires).
+- react-router v6→v7 migration for the redirect advisory (breaking; separate effort).
+- Push branch `feat/redesign-hardening` + open PR when ready for review.

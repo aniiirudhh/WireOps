@@ -56,15 +56,7 @@ export const ScenarioValidationPanel = memo(function ScenarioValidationPanel({
             initial={{ opacity: 0, x: -8 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: i * 0.06, duration: 0.22 }}
-            style={{
-              borderRadius: 10,
-              padding: "8px 12px",
-              fontSize: 13,
-              border: "1px solid",
-              borderColor: objective.completed ? "rgba(74,222,128,0.3)" : "var(--line)",
-              background: objective.completed ? "rgba(74,222,128,0.1)" : "rgba(255,255,255,0.02)",
-              color: objective.completed ? "var(--green)" : "var(--ink-2)",
-            }}
+            className={`vp-row ${objective.completed ? "is-ok" : ""}`.trim()}
           >
             {objective.label}
             {!objective.completed && objectiveFeedback?.[objective.id] && (
@@ -92,16 +84,10 @@ export const ScenarioValidationPanel = memo(function ScenarioValidationPanel({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: i * 0.04, duration: 0.2 }}
-              style={{
-                borderRadius: 10,
-                padding: "8px 10px",
-                border: "1px solid",
-                borderColor: card.state ? "rgba(74,222,128,0.3)" : "rgba(232,153,94,0.3)",
-                background: card.state ? "rgba(74,222,128,0.1)" : "rgba(232,153,94,0.1)",
-              }}
+              className={`vp-chip ${card.state ? "is-ok" : "is-warn"}`}
             >
-              <div style={{ fontSize: 10, color: "var(--ink-3)", textTransform: "uppercase", letterSpacing: "0.08em" }}>{card.label}</div>
-              <div className="mono" style={{ marginTop: 2, fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>{card.value}</div>
+              <div className="vp-chip-l">{card.label}</div>
+              <div className="mono vp-chip-v">{card.value}</div>
             </motion.div>
           ))}
         </div>
@@ -118,16 +104,13 @@ export const ScenarioValidationPanel = memo(function ScenarioValidationPanel({
             {lastValidation.criteria.map((criterion) => (
               <div
                 key={criterion.id}
+                className={`vp-row ${criterion.passed ? "is-ok" : "is-warn"}`}
                 style={{
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
                   borderRadius: 8,
                   padding: "5px 8px",
-                  border: "1px solid",
-                  borderColor: criterion.passed ? "rgba(74,222,128,0.3)" : "rgba(232,153,94,0.3)",
-                  background: criterion.passed ? "rgba(74,222,128,0.1)" : "rgba(232,153,94,0.1)",
-                  color: criterion.passed ? "var(--green)" : "var(--orange)",
                 }}
               >
                 <div>
