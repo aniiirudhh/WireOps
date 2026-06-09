@@ -49,10 +49,10 @@ test("guest completes the quiz learning loop and earns XP", async ({ page }) => 
   });
   await expect(page.getByText(/90/).first()).toBeVisible();
 
-  // Reload: XP persisted locally in the progress store.
-  // NOTE: reload on a challenge URL currently bounces to landing (AuthGuard redirects
-  // before the auth store rehydrates) — known Phase 1 bug, so assert storage directly.
+  // Reload: session survives (adapter falls back on 200-HTML /api responses)
+  // and XP persists in the progress store.
   await page.reload();
+  await expect(page).toHaveURL(/challenge\/quiz\/cloud-fundamentals-quiz/);
   const persistedXp = await page.evaluate(() => {
     const raw = localStorage.getItem("wireops-progress");
     if (!raw) return null;

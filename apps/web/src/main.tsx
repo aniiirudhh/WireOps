@@ -12,6 +12,14 @@ import "@wireops/scenarios";
 assertScenarioCatalogReady();
 initTelemetry();
 
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch((error) => {
+      logger.warn("serviceWorker", "Registration failed", error);
+    });
+  });
+}
+
 document.documentElement.classList.add("dark");
 
 const basename = import.meta.env.BASE_URL;

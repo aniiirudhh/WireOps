@@ -102,6 +102,44 @@ describe("auth adapter fallback chain", () => {
     expect(await getAuthAdapter().getSession()).toBeNull();
   });
 
+  it("falls back when the SPA catch-all serves 200 HTML for /api routes", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<!doctype html><html></html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html" }
+      }))
+    );
+
+    const result = await cloudflareAuthAdapter.requestLoginCode({
+      email: "user@example.com",
+      role: "Developer"
+    });
+    expect(result.ok).toBe(true);
+    expect(getAuthAdapter()).toBe(inMemoryAuthAdapter);
+  });
+
+  it("getSession falls back on 200 HTML and restores the stored fallback session", async () => {
+    window.localStorage.setItem(
+      FALLBACK_KEY,
+      JSON.stringify({
+        email: "html@example.com",
+        role: "Developer",
+        expires_at: new Date(Date.now() + 60_000).toISOString()
+      })
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<!doctype html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html" }
+      }))
+    );
+
+    const session = await cloudflareAuthAdapter.getSession();
+    expect(session?.username).toBe("html@example.com");
+  });
+
   it("getSession falls back when the session endpoint is missing", async () => {
     window.localStorage.setItem(
       FALLBACK_KEY,

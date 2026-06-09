@@ -85,6 +85,11 @@ async function jsonRequest<T>(
 
     const contentType = response.headers.get("Content-Type") ?? "";
     const isJson = contentType.includes("application/json");
+    // Static-only deploys: the SPA catch-all redirect serves 200 text/html for
+    // /api/* — treat that as "no backend" so the local fallback takes over.
+    if (response.ok && !isJson) {
+      return { ok: false, message: "Auth endpoints are unavailable.", endpointUnavailable: true };
+    }
     const payload = (await (isJson ? response.json() : Promise.resolve(null)).catch(() => null)) as
       | { ok?: boolean; message?: string; data?: T }
       | null;
@@ -138,7 +143,12 @@ export const cloudflareAuthAdapter: AuthAdapter = {
 
     try {
       const response = await fetch("/api/auth/session", { credentials: "include" });
-      if (response.status === 404 || response.status === 405) {
+      const sessionContentType = response.headers.get("Content-Type") ?? "";
+      if (
+        response.status === 404 ||
+        response.status === 405 ||
+        (response.ok && !sessionContentType.includes("application/json"))
+      ) {
         activeAdapter = inMemoryAuthAdapter;
         return inMemoryAuthAdapter.getSession();
       }
