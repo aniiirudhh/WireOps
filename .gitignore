@@ -43,3 +43,6 @@ packages/*/src/**/*.d.ts.map
 !packages/*/src/**/global.d.ts
 update-check/
 .wrangler/
+test-results/
+playwright-report/
+playwright-transform-cache*/

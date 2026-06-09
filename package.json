@@ -21,18 +21,22 @@
     "deploy:cloudflare": "turbo run build --filter=web && pnpm dlx wrangler@latest pages deploy apps/web/dist --project-name wireops",
     "deploy:demo": "turbo run build --filter=web && pnpm dlx wrangler@latest pages deploy apps/web/dist --project-name wireops",
     "deploy:storybook": "turbo run build --filter=storybook && pnpm dlx wrangler@latest pages deploy apps/storybook/storybook-static --project-name wireops-storybook",
-    "test": "turbo run test"
+    "test": "turbo run test",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.98.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.60.0",
     "only-allow": "1.2.1",
     "rimraf": "6.1.0",
     "turbo": "2.8.13",
     "typescript": "5.9.3"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild"]
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   }
 }
