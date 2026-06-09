@@ -153,10 +153,22 @@ export const useProgressStore = create<ProgressState>()(
             throw new Error("Invalid canvas payload");
           }
 
-          await devSimDb.savedCanvases.put(record);
-          const savedCanvases = await fetchSavedCanvases();
+          // Optimistic update: reflect the save in UI immediately, then persist.
+          // On Dexie failure, roll back to the previous list and rethrow.
+          const previous = get().savedCanvases;
+          const optimistic = [record, ...previous.filter((c) => c.id !== record.id)].sort(
+            (a, b) => b.updatedAt - a.updatedAt
+          );
+          set({ savedCanvases: optimistic }, false, "progress/saveCanvas:optimistic");
 
-          set({ savedCanvases }, false, "progress/saveCanvas");
+          try {
+            await devSimDb.savedCanvases.put(record);
+            const savedCanvases = await fetchSavedCanvases();
+            set({ savedCanvases }, false, "progress/saveCanvas");
+          } catch (error) {
+            set({ savedCanvases: previous }, false, "progress/saveCanvas:revert");
+            throw error instanceof Error ? error : new Error("Failed to save canvas");
+          }
 
           try {
             const { adapter, username } = getActiveSyncAdapter();

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { devSimDb, type XPEventRecord } from "@wireops/core";
+import { ChartSkeleton } from "@/components/Skeleton";
 
 interface ChartPoint {
   readonly date: string;
@@ -26,14 +27,18 @@ function buildCumulativeData(events: readonly XPEventRecord[]): ChartPoint[] {
 
 export function XPHistoryChart() {
   const [data, setData] = useState<ChartPoint[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     void devSimDb.xpEvents
       .orderBy("createdAt")
       .limit(1000)
       .toArray()
-      .then((events) => setData(buildCumulativeData(events)));
+      .then((events) => setData(buildCumulativeData(events)))
+      .finally(() => setLoading(false));
   }, []);
+
+  if (loading) return <ChartSkeleton />;
 
   if (data.length === 0) {
     return (

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Clock } from "lucide-react";
 import { devSimDb, type SessionRecord } from "@wireops/core";
+import { ListSkeleton } from "@/components/Skeleton";
 
 function formatRelativeTime(timestamp: number): string {
   const diff = Date.now() - timestamp;
@@ -15,6 +16,7 @@ function formatRelativeTime(timestamp: number): string {
 
 export function SessionActivityTimeline() {
   const [sessions, setSessions] = useState<readonly SessionRecord[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     void devSimDb.sessions
@@ -22,8 +24,11 @@ export function SessionActivityTimeline() {
       .reverse()
       .limit(50)
       .toArray()
-      .then(setSessions);
+      .then(setSessions)
+      .finally(() => setLoading(false));
   }, []);
+
+  if (loading) return <ListSkeleton />;
 
   if (sessions.length === 0) {
     return (

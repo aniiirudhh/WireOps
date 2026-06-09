@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useDebounce } from "@/hooks/useDebounce";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   InteractiveCanvas,
@@ -259,7 +260,10 @@ export function CanvasView() {
     [activeScenarioId, scenarioCatalog]
   );
 
-  const sceneSignals = useMemo(() => getSceneSignals(currentScene), [currentScene]);
+  // Debounce the scene that feeds live metrics so rapid drags/edits don't
+  // recompute signals on every frame (smoother, less jank on large canvases).
+  const debouncedScene = useDebounce(currentScene, 150);
+  const sceneSignals = useMemo(() => getSceneSignals(debouncedScene), [debouncedScene]);
 
   const successCards = useMemo(() => {
     const maxLatency = activeScenario?.successCriteria.maximumLatency ?? 999;

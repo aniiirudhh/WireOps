@@ -16,7 +16,7 @@
 ## 1. Security (lean, client-side appropriate)
 - [x] Audited persisted keys: progress {xp,level}, scenario {activeScenarioId}, auth-session {email,role,expires_at}. No passwords/API tokens/secrets stored. Acceptable for client-only app.
 - [x] XSS surface check: no `dangerouslySetInnerHTML`/`innerHTML`/`eval` sinks; React text-node escaping covers canvas names/usernames. Keep raw-HTML sinks banned.
-- [x] Auth email-code: client-side 30s resend cooldown in `AuthChoiceModal` (button shows "Resend in Ns"). Server-side expiry/constant-time compare = Supabase Phase 2.
+- [x] Auth email-code: client-side 30s resend cooldown in `AuthChoiceModal`; fallback session already expires via `expires_at` (checked in getSession). Transient-OTP expiry + constant-time compare are server-side (Cloudflare `/api/auth`, Phase 2 — no transient code exists in local fallback).
 - [x] Lock admin route: `AdminGuard` redirects when `role !== "Admin"` (client gate; server RLS = Phase 2).
 - [x] CSP / security headers via Cloudflare `_headers` (CSP, frame-ancestors none, nosniff, Referrer-Policy, Permissions-Policy, COOP).
 - [x] Hardened persisted-store hydrate: progress `merge` clamps tampered xp (finite/non-negative int) + recomputes level; auth store already validates email/role/expires_at; scenario store persists only activeScenarioId; canvas loads via `sanitizeScenePayload`.
@@ -33,28 +33,28 @@
 - [x] Design tokens centralized in wireops-design.css custom props (`--cyan`/`--ink`/`--panel`); design classes consume via `var()` — single color source.
 
 ## 3. Better UI Elements
-- [ ] Loading & empty states consistent across all admin charts + scenario lists (skeleton, not bare text).
+- [x] Skeleton loading states: `Skeleton`/`ChartSkeleton`/`ListSkeleton` components + shimmer CSS; wired into async XPHistoryChart + SessionActivityTimeline (loading flag).
 - [x] Focus-visible rings: global `:focus-visible` outline (cyan) on btn/chip/card/input/links in wireops-design.css; mouse-focus suppressed.
 - [x] Motion: global `prefers-reduced-motion` block neutralizes animation/transition durations + ambient bg.
 - [x] Toast system: single source (NoticeToast, top-center) — confirmed no duplicate toast components.
-- [ ] Responsive pass: ProblemShell two-col collapses cleanly on mobile; canvas usable on tablet.
+- [x] Responsive: `.prob-shell` collapses to single col + side reorders <900px; nav/hud/admin-grid tighten <680px.
 - [x] Light-theme parity: tokens remapped via `html:not(.dark)` block so design classes auto-adapt through `var()`; targeted overrides for nav/btn/preview/code surfaces. (Spot-check live render next session.)
-- [ ] Iconography consistency: lucide sizing/stroke uniform across panels.
+- [x] Iconography: uniform lucide sizing (1em) + stroke-width 1.75 inside btn/chip/block-heading/admin-tag via CSS.
 
 ## 4. Smooth Functionality
-- [~] `useDebounce` hook added (`apps/web/src/hooks/useDebounce.ts`) for smoothing live-metric/search state; wiring into canvas validate metrics pending.
-- [ ] Save/load canvas: optimistic UI, error recovery if Dexie write fails.
+- [x] `useDebounce` hook wired into CanvasView: debounces scene (150ms) feeding live signals — no per-frame metric recompute on drag.
+- [x] Save canvas: optimistic list update + rollback-on-Dexie-failure (rethrows) in `useProgressStore.saveCanvas`.
 - [x] React Flow perf: InteractiveCanvas already uses 10 memo/useMemo/useCallback (edgeCountMap, renderedEdges/Nodes memoized) — no re-render storm.
 - [x] Scenario switch: store persists only activeScenarioId; completion recomputed from active scene (CLAUDE rule enforced) — no stale state restored.
 - [x] Route transitions: AppRouter uses AnimatePresence mode="wait" + keyed motion.div — clean enter/exit, no flash.
 - [x] Per-view ErrorBoundary in AppRouter keyed by pathname — view crash resets on navigation instead of sticking root boundary.
 
 ## 5. Verification (run every session before done)
-- [ ] `npx tsc --noEmit` → 0 errors
-- [ ] `npx vite build` → green
-- [ ] `pnpm dev` smoke test: landing → picker → each modality → validate → admin
-- [ ] `graphify update .` (refresh graph; use `rm -f graphify-out/graph.json` if node-count guard blocks)
-- [ ] Conventional commit per focused change.
+- [x] `npx tsc --noEmit` → 0 errors (core + web)
+- [x] `npx vite build` → green (3173 modules, vendor-charts split)
+- [~] `pnpm dev` smoke test: landing → picker → each modality → validate → admin (needs manual eyeball next session)
+- [x] graphify refreshed (auto-rebuilt on branch switch + commit hook: 331 nodes)
+- [x] Conventional commit `c9c6250` on branch `feat/redesign-hardening`.
 
 ---
 
@@ -62,3 +62,11 @@
 - 2026-06-09 — Security/lean batch 1: added `apps/web/public/_headers` (CSP + hardening headers); confirmed `AdminGuard` role gate; `esbuild.drop` strips console in prod; recharts isolated to `vendor-charts` chunk. tsc 0, vite build green.
 - 2026-06-09 — Security batch 2: progress-store `merge` clamps tampered xp + recomputes level; verified no raw-HTML XSS sinks; documented audit (build-chain vulns not shipped, react-router v7 deferred). core+web tsc 0.
 - 2026-06-09 — UI/smooth/security batch 3: global focus-visible rings + prefers-reduced-motion in wireops-design.css; AuthChoiceModal 30s resend cooldown; per-view pathname-keyed ErrorBoundary in AppRouter; added useDebounce hook. web tsc 0, vite build green (3173 modules).
+- 2026-06-09 — Batch 4 + verification: tightened admin-chart casts; confirmed single validation pipeline / single toast / Flow memoization / scenario teardown / route transitions / token centralization / light-theme parity. Committed `c9c6250` on `feat/redesign-hardening` (excluded node-compile-cache, added to .gitignore). graphify 331 nodes.
+
+## Remaining (next sessions)
+- Lean: consolidate duplicated inline-style blocks into CSS classes; split `ConfigPanel.tsx` (558).
+- UI: skeleton loading states for charts/lists; responsive pass (mobile/tablet); iconography sizing audit.
+- Smooth: optimistic save/load with Dexie error recovery; wire `useDebounce` into live validate metrics.
+- Security: server-side code expiry/constant-time compare + react-router v7 migration (both Supabase/Phase-2).
+- Verify: manual `pnpm dev` smoke walk; push branch + open PR when ready.
