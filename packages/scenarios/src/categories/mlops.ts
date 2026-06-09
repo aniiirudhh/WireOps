@@ -27,6 +27,29 @@ export const mlopsScenarios: ScenarioCard[] = [
       "place-fetcher": ctx.hasDatasetFetcher && ctx.connectionCoverage >= 0.5,
       "validate-input-data": ctx.driftScore <= 25 && ctx.totalCost <= 1200
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Product wants sentiment scores on customer reviews 'by next month'. The data science team's last project died in week one — not on modeling, but because the training data arrived inconsistent, mislabeled, and from three different exports.",
+      role: "You're building the data pipeline first, because that's where ML projects actually die.",
+      constraint: "The fetcher must ingest labeled text with drift kept under 25 and the pipeline under $1,200 — garbage in is over-budget garbage out.",
+      question: "What does 'the data part' of an ML system look like as actual infrastructure?"
+    },
+    activation: {
+      prior_knowledge: "No ML expertise needed yet — this is plumbing. You need to know that models learn from examples, so the examples' quality bounds everything downstream.",
+      mental_model: "A restaurant's supply chain, not its kitchen: the Dataset Fetcher is the produce supplier, validation is the goods-inward inspection that rejects bruised crates, and drift is the supplier slowly changing what they deliver without telling you.",
+      misconception_warning: "Common mistake: rushing to the model. In production ML, data pipelines consume most of the engineering effort — a mediocre model on clean data beats a great model on drifting data, every time."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: the Dataset Fetcher ingests labeled sentiment text and feeds the training stage; drift stays ≤ 25, cost ≤ $1,200. The fetcher is wired in, not floating — unconnected ingestion feeds nothing.",
+      caption: "ML systems are data systems with a model at the end."
+    },
+    integration: {
+      summary: "You built the ingestion-and-validation front end of an ML pipeline with drift and cost guarded.",
+      real_world: "This is the unglamorous 80% of MLOps: data loaders, validation suites (Great Expectations), drift checks. Teams that skip it retrain on rot and ship confidently wrong models.",
+      tradeoff: "Strict validation rejects data — sometimes data you needed. Thresholds like drift ≤ 25 are tuning decisions between data quantity and data trust.",
+      next_step: "Feed clean data into actual training with Image Classification End-to-End Training.",
+      connects_to: ["image-classification-end-to-end-training"]
+    },
     scene: {
       nodes: [
         {
@@ -103,6 +126,29 @@ export const mlopsScenarios: ScenarioCard[] = [
       "train-model": ctx.hasTrainer && ctx.accuracy >= 0.8,
       "evaluate-model": ctx.hasEvaluator && ctx.accuracy >= 0.88 && ctx.f1Score >= 0.85
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "The warehouse team photographs every returned item and a human sorts them into 'resellable / damaged / wrong item'. Ten thousand photos a week. The humans are slow, bored, and increasingly wrong. You have the labeled history.",
+      role: "You're building the training pipeline end to end: data in, trained classifier out, with evidence it's good enough.",
+      constraint: "Training must reach 80%+ accuracy, but evaluation is the real gate: 88%+ accuracy AND 85%+ F1 on held-out data. Both stages wired into one pipeline.",
+      question: "Why isn't 'the model trained successfully' the same claim as 'the model is good'?"
+    },
+    activation: {
+      prior_knowledge: "You've prepared data; now it gets consumed. Know two numbers: accuracy (how often right overall) and F1 (balance of precision/recall — honest even when classes are lopsided).",
+      mental_model: "Studying versus the exam: the trainer is the student grinding through past papers (training data); the evaluator is the proctored exam with questions the student has never seen. High training scores with a failed exam means memorization, not learning.",
+      misconception_warning: "Common mistake: judging a model on training accuracy. A model can score 99% on data it memorized and flop on reality — the evaluator's held-out F1 is the number that predicts production behavior."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: Dataset Fetcher feeds the Model Trainer (hits ≥ 80% in training); the trained model passes to the Evaluator, which tests on unseen data and must report ≥ 88% accuracy and ≥ 85% F1. The evaluator's verdict — not the trainer's — decides if the model proceeds.",
+      caption: "The trainer claims; the evaluator verifies."
+    },
+    integration: {
+      summary: "You built train-then-verify: a pipeline where evaluation on held-out data gates the model's progress.",
+      real_world: "This is every ML training pipeline worth its name — and the evaluation gate is what CI is to code. Skipping it is how 'works in the notebook' becomes a production incident with a confusion matrix attached.",
+      tradeoff: "Held-out evaluation costs data you'd rather train on, and a strict F1 gate will sometimes block a model that's 'probably fine'. That friction is cheaper than a fleet of confidently mis-sorted returns.",
+      next_step: "A verified model still isn't a product — ship it in Deploy & Scale ML Model.",
+      connects_to: ["deploy-and-scale-ml-model"]
+    },
     scene: {
       nodes: [
         {
@@ -207,6 +253,29 @@ export const mlopsScenarios: ScenarioCard[] = [
       "deploy-model": ctx.hasMLOpsDeployer && ctx.deployed,
       "monitor-drift": ctx.hasMonitor && ctx.driftScore <= 20
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Your evaluated model has lived in a notebook for three weeks. Product asks daily when it ships. Meanwhile the one model your company *did* deploy last year silently degraded for months — nobody was watching, and customers noticed before the team did.",
+      role: "You're taking the model to production properly: deployed, scaled, and watched.",
+      constraint: "The deployer must report a successful deployment AND a monitor must hold drift at 20 or below. Unmonitored deployment is an automatic fail — that's the lesson from last year.",
+      question: "What does a model need around it to survive contact with live traffic?"
+    },
+    activation: {
+      prior_knowledge: "You've trained and evaluated. Deployment turns the artifact into a service; the new concept is drift — live inputs slowly diverging from training data until yesterday's good model is today's coin flip.",
+      mental_model: "Launching a ship versus building one: the deployer is the launch ramp, scaling is the hull rating for real seas, and the drift monitor is the bilge alarm. Ships don't sink on launch day; they sink quietly weeks later without alarms.",
+      misconception_warning: "Common mistake: deployment as the finish line. Models are the only software that degrades with zero code changes — the world drifts away from the training set. The monitor isn't optional ops polish; it's half the deployment."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: the MLOps Deployer ships the evaluated model and reports deployed status; the Monitor tracks live drift against the training distribution and must read ≤ 20. Deployment and monitoring are wired as one unit — neither alone passes.",
+      caption: "Shipped and watched, or not shipped at all."
+    },
+    integration: {
+      summary: "You completed deploy-with-observability: a live model whose degradation will be detected by a system, not by customers.",
+      real_world: "This is SageMaker endpoints with Model Monitor, or Seldon/KServe with drift detection. The 'silent degradation for months' story is real at most companies exactly once — then this architecture becomes policy.",
+      tradeoff: "Drift monitoring needs a baseline, storage for live distributions, and someone to act on alerts. The cost is real; the alternative is your accuracy chart becoming an archaeology project.",
+      next_step: "Close the loop — when drift alarms fire, retrain automatically in Model Drift & Retraining.",
+      connects_to: ["model-drift-retraining"]
+    },
     scene: {
       nodes: [
         {
@@ -278,6 +347,29 @@ export const mlopsScenarios: ScenarioCard[] = [
     objectiveResolver: ((ctx) => ({
       "fsp-connect-pipeline": ctx.hasDatasetFetcher && ctx.hasTrainer && ctx.hasRds && ctx.connectionCoverage >= 0.70
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Three teams compute 'customer lifetime value' three different ways. The fraud model and the recommendations model disagree about the same customer because each team rebuilt the same features from raw data, slightly differently, with slightly different bugs.",
+      role: "You're introducing a feature store: compute features once, store them, serve them identically to every model.",
+      constraint: "The pipeline must connect ingestion (fetcher), the feature store (RDS), and training — features flow through the store, not around it.",
+      question: "How do you make 'customer lifetime value' mean exactly one thing across every model in the company?"
+    },
+    activation: {
+      prior_knowledge: "You know data pipelines feed trainers. A feature is a computed input (e.g. '30-day purchase count') — and the same feature is needed by many models, at training time and at inference time.",
+      mental_model: "A central pantry with labeled jars instead of every cook keeping a private spice drawer: ingredients (features) are prepared once, labeled once, and every recipe (model) pulls from the same jar. No more 'my paprika is different from your paprika'.",
+      misconception_warning: "Common mistake: treating the feature store as just a cache. Its real job is *consistency* — the same feature definition at training and serving time. Train/serve skew (different feature code paths) is one of ML's most expensive silent bugs."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: the Dataset Fetcher ingests raw data; features are computed and persisted in the store (RDS); the Trainer reads features from the store — never from raw data directly. The store is the single source of feature truth.",
+      caption: "Compute once, define once, serve everywhere the same."
+    },
+    integration: {
+      summary: "You centralized feature computation so every model trains and serves on identical definitions.",
+      real_world: "This is Feast, Tecton, or SageMaker Feature Store. The three-teams-three-CLVs story is why feature stores exist — feature reuse also cuts both compute cost and time-to-first-model for new projects.",
+      tradeoff: "A feature store is real infrastructure with real ownership questions (who maintains 'customer LTV v2'?). Below a handful of models, a shared library may suffice; the store pays off when reuse and train/serve consistency start mattering.",
+      next_step: "Test the full lifecycle understanding in the ML Lifecycle quiz.",
+      connects_to: ["ml-lifecycle-quiz"]
+    },
     scene: {
       nodes: [
         {
@@ -351,6 +443,29 @@ export const mlopsScenarios: ScenarioCard[] = [
       "mdr-deploy": ctx.hasMLOpsDeployer && ctx.deployed,
       "mdr-drift-ok": ctx.driftScore <= 30 && ctx.f1Score >= 0.80
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Your deployed model's drift monitor fires every few weeks, and every time it does, a data scientist drops everything for three days of manual retraining, re-evaluation, and redeployment. The fourth time this happened, she started updating her résumé.",
+      role: "You're automating the loop she does by hand: drift detected → retrain → re-evaluate → redeploy.",
+      constraint: "The full lifecycle must be wired — fetcher, trainer, evaluator, monitor, deployer — with the system holding drift ≤ 30 and F1 ≥ 0.80 *through* the retraining cycle, not just at launch.",
+      question: "What does 'the model maintains itself' look like as a closed loop of infrastructure?"
+    },
+    activation: {
+      prior_knowledge: "You've built every piece of this individually: ingestion, training, evaluation, deployment, drift monitoring. This scenario is purely about closing the circle.",
+      mental_model: "A thermostat for model quality: the monitor is the thermometer (drift = temperature), retraining is the furnace kicking in, the evaluator is the safety check that the furnace isn't making things worse, and the deployer swaps in the corrected state. Nobody manually relights the furnace at 3 AM.",
+      misconception_warning: "Common mistake: automating retraining without the evaluation gate. Auto-retraining on drifted (possibly corrupted) data and shipping unverified is *worse* than manual — the evaluator inside the loop is what makes automation safe."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: Monitor detects drift → triggers the Fetcher to pull fresh data → Trainer retrains → Evaluator gates on F1 ≥ 0.80 → Deployer ships only on a pass → Monitor resumes watching the new model. Five components, one circle.",
+      caption: "MLOps maturity is when the diagram is a loop, not a line."
+    },
+    integration: {
+      summary: "You closed the MLOps loop: drift-triggered retraining with an evaluation gate, deployed automatically and monitored continuously.",
+      real_world: "This is the continuous-training architecture (SageMaker Pipelines, Vertex AI, Kubeflow + drift triggers) that defines 'MLOps level 2'. The résumé-updating data scientist gets her three days back; the model stays fresh without heroics.",
+      tradeoff: "Closed loops can spiral: drifted data triggering retrains on more drifted data. Real systems add human approval for big metric swings and cap retrain frequency — automation with circuit breakers.",
+      next_step: "You've completed the MLOps lifecycle — prove it in the ML Lifecycle quiz.",
+      connects_to: ["ml-lifecycle-quiz"]
+    },
     scene: {
       nodes: [
         {

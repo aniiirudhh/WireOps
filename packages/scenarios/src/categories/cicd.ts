@@ -23,6 +23,29 @@ export const cicdScenarios: ScenarioCard[] = [
     objectiveResolver: ((ctx) => ({
       "cicd-easy-path": ctx.hasRequiredNodeTypes && ctx.connectionCoverage >= 0.65
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Your team ships by copying files to a server over SSH. Last Friday someone deployed a half-built artifact and production was down for an hour. Leadership wants a real deployment path by next sprint.",
+      role: "You're the engineer volunteering to set up the first proper pipeline.",
+      constraint: "Keep it minimal — one build agent, one gateway, one database. No Kubernetes, no fleet. The goal is a repeatable path, not a platform.",
+      question: "What is the smallest set of connected components that turns 'copy files and pray' into a deployable pipeline?"
+    },
+    activation: {
+      prior_knowledge: "You know what a server, a load balancer, and a database do individually. This scenario is about putting them in the right order.",
+      mental_model: "Think of a factory line: the build agent assembles the product, the release gateway is the quality-control door it must pass through, and the release DB is the logbook recording what shipped and when.",
+      misconception_warning: "Common mistake: treating the database as optional. Without persisted deploy state you cannot answer 'what version is live right now?' — which is the first question in every incident."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: Build Agent produces an artifact, the Release Gateway routes validated releases onward, and the Release DB records pipeline metadata and deploy state. Each arrow is a handoff that can be checked.",
+      caption: "A pipeline is just a chain of checkable handoffs."
+    },
+    integration: {
+      summary: "You wired the minimum viable deployment path: compute that builds, ingress that gates, and storage that remembers.",
+      real_world: "This is the skeleton inside every CI/CD product — Jenkins, GitHub Actions, GitLab CI all elaborate on exactly this chain. Teams that skip the state store are the ones that can't roll back.",
+      tradeoff: "A single build agent is a bottleneck and a single point of failure. That's acceptable for a first pipeline; it stops being acceptable once multiple teams queue behind it.",
+      next_step: "Add release safety on top of this path with Blue-Green Deployment.",
+      connects_to: ["blue-green-deployment"]
+    },
     scene: {
       nodes: [
         {
@@ -87,6 +110,29 @@ export const cicdScenarios: ScenarioCard[] = [
       "cicd-bg-path": ctx.hasRequiredNodeTypes && ctx.connectionCoverage >= 0.8,
       "cicd-bg-monitor": ctx.hasMonitor && ctx.uptime >= 98
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Every release currently means a maintenance window at 2 AM. Customers in other timezones see the outage banner, and engineers see the inside of their eyelids. The CTO wants releases during business hours with zero downtime.",
+      role: "You're designing the first zero-downtime release setup for the platform team.",
+      constraint: "You can afford to run two full environments, but only one receives live traffic at a time — and you must be able to prove the switch worked.",
+      question: "How do you release a new version while users keep hitting the old one until the instant you flip?"
+    },
+    activation: {
+      prior_knowledge: "You understand load balancers route traffic and that two copies of an app can run side by side.",
+      mental_model: "Blue-green is a railway switch: two parallel tracks (blue = current, green = candidate), one switch lever (the load balancer), and a signal box (the monitor) confirming the train arrived safely after you pull it.",
+      misconception_warning: "Common mistake: thinking the value is in having two environments. The value is in the *switch being instant and reversible* — two environments without a monitored switchover is just double the cost."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: the Traffic Switch (LB) fronts both Blue and Green environments. Live traffic flows to Blue; Green idles with the release candidate. The Switchover Monitor watches error rates on the active path so a bad flip is detected in seconds, not in support tickets.",
+      caption: "The monitor is what turns a traffic switch into a safe traffic switch."
+    },
+    integration: {
+      summary: "You built a two-environment release path where switching traffic is instant, observable, and reversible.",
+      real_world: "This is how AWS Elastic Beanstalk swaps environment URLs and how Kubernetes services flip selectors between deployments. The pattern survives because the rollback story is trivial: flip back.",
+      tradeoff: "You pay for two full environments around release time. Teams with tight budgets often keep green scaled-down until the switch — cheaper, but the first minutes on green are then also a capacity test.",
+      next_step: "Reduce the blast radius further by releasing to a traffic slice in Canary Release & Rollback.",
+      connects_to: ["canary-release-rollback"]
+    },
     scene: {
       nodes: [
         {
@@ -165,6 +211,29 @@ export const cicdScenarios: ScenarioCard[] = [
       "cicd-can-path": ctx.hasRequiredNodeTypes && ctx.connectionCoverage >= 0.85,
       "cicd-can-guard": ctx.uptime >= 99 && ctx.hasMonitor && ctx.hasRds
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Your blue-green setup works, but a bad release still hits 100% of users the moment you flip. Last month a memory leak passed staging and took the whole green environment down twenty minutes after switchover.",
+      role: "You're the release engineer who has to make 'bad release' mean '2% of users saw an error', not 'everyone did'.",
+      constraint: "The canary gets a small traffic slice, must be watched independently, and rollback state must be persisted — if the canary dies, you need to restore in seconds.",
+      question: "How do you structure traffic and state so a failing release hurts a slice of users for a minute instead of all of them for an hour?"
+    },
+    activation: {
+      prior_knowledge: "You've built blue-green switching; this extends it. You know LBs can split traffic by percentage, not just all-or-nothing.",
+      mental_model: "The canary in the coal mine: send a small, expendable scout ahead. The Canary Router decides the slice, the Watchdog watches the scout's vital signs, and the Rollback Store is the rope to pull everything back instantly.",
+      misconception_warning: "Common mistake: shipping a canary without independent monitoring. If the canary's errors blend into aggregate metrics, a 2% slice failing looks like noise — the whole point is a *separate* signal for the canary path."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: the Canary Router sends ~95% of traffic to Stable Release and ~5% to Canary Release. The Canary Watchdog tracks error rate and latency on the canary slice only. The Rollback Store persists the state needed to revert the moment the watchdog complains.",
+      caption: "Small slice, separate signal, instant rope back."
+    },
+    integration: {
+      summary: "You built progressive delivery: a traffic-sliced release path with isolated canary monitoring and persisted rollback state.",
+      real_world: "This is the mechanism behind Argo Rollouts, Flagger, and every 'release to 1% of users first' story from large platforms. Canary analysis is also where automated rollback decisions start.",
+      tradeoff: "Canaries trade speed for safety — full rollout takes longer, and you need enough traffic for the slice to be statistically meaningful. Low-traffic services get little signal from a 5% canary.",
+      next_step: "Secure the pipeline that produces these releases in Pipeline Security Scanning.",
+      connects_to: ["pipeline-security-scan"]
+    },
     scene: {
       nodes: [
         {
@@ -254,6 +323,29 @@ export const cicdScenarios: ScenarioCard[] = [
       "pss-scan-stage": ctx.hasRequiredNodeTypes && ctx.connectionCoverage >= 0.75,
       "pss-artifact-store": ctx.hasRds && ctx.connectionCoverage >= 0.80
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "A dependency with a known CVE shipped to production three times this quarter because nothing in the pipeline checks. The security team's 'process' is a spreadsheet and an apology. An audit is coming.",
+      role: "You're adding the security stage the auditors will ask about — and that the developers won't be able to skip.",
+      constraint: "Scanning must sit *in* the artifact path, not beside it. An artifact that bypasses the scanner must have no route to the registry.",
+      question: "Where exactly in the build flow does the scanner go so that 'unscanned' physically cannot become 'deployed'?"
+    },
+    activation: {
+      prior_knowledge: "You know what a build agent and an artifact registry are. SAST scans source; DAST probes the running build — both live between build and store.",
+      mental_model: "Airport security: the gate (registry) is only reachable through the checkpoint (scanner). It doesn't matter how trustworthy the traveler is — there is simply no corridor that goes around the X-ray.",
+      misconception_warning: "Common mistake: wiring the scanner as a parallel branch that merely *reports*. If the build agent has a direct edge to the artifact store, your scanner is decoration — topology is the enforcement."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: builds enter through the Build Gateway, the Build Agent produces the artifact, the Security Scanner is the only path onward, and only scanned artifacts reach the Artifact Store. The scanner is a mandatory hop, not an observer.",
+      caption: "Enforcement by topology beats enforcement by policy doc."
+    },
+    integration: {
+      summary: "You placed security scanning as an unavoidable stage between build and artifact storage.",
+      real_world: "This is 'shift-left' made concrete: Snyk/Trivy/SonarQube gates in GitHub Actions or GitLab pipelines that block the publish step. Supply-chain frameworks like SLSA formalize exactly this 'no unscanned path' property.",
+      tradeoff: "In-path scanning adds minutes to every build and occasionally blocks on false positives. Teams tune severity thresholds rather than removing the gate — a noisy gate gets bypassed, which is worse than a slow one.",
+      next_step: "Scale from one pipeline to many environments with GitOps Multi-Env Deployment.",
+      connects_to: ["gitops-multi-env"]
+    },
     scene: {
       nodes: [
         {
@@ -343,6 +435,29 @@ export const cicdScenarios: ScenarioCard[] = [
       "gme-envs-wired": ctx.connectionCoverage >= 0.78,
       "gme-drift": ctx.hasMonitor && ctx.connectionCoverage >= 0.82
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Staging and production are deployed by different scripts maintained by different people, and they disagree. 'It worked in staging' has become a punchline. Someone hand-edited prod last week and nobody noticed for four days.",
+      role: "You're introducing GitOps: one declarative source of truth, one controller that reconciles every environment against it.",
+      constraint: "Staging and production deploy independently but from the same controller and shared state. Manual edits to either environment must surface as detected drift, not silent divergence.",
+      question: "How do you arrange controller, environments, state, and monitoring so that 'what's in Git' and 'what's running' provably match?"
+    },
+    activation: {
+      prior_knowledge: "You've built single-path pipelines; this inverts the model — instead of pushing deploys out, a controller continuously pulls environments toward the declared state.",
+      mental_model: "A thermostat, not a remote control. You don't send 'turn on heating' commands (push); you declare 'this room is 21°C' and the controller (thermostat) keeps reconciling reality toward the declaration — and the drift monitor is the alarm when a window is open.",
+      misconception_warning: "Common mistake: GitOps without drift detection. Reconciliation only fixes what the controller sees on its loop; the drift monitor is what tells *you* that someone keeps opening the window."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: the GitOps Controller reads declared state, routes deployments through the Env Router to Staging and Production independently, persists reconciliation state in the State Store shared by both environments, and the Drift Monitor watches the controller for declared-vs-actual divergence.",
+      caption: "One source of truth, two environments, zero hand-edits that go unnoticed."
+    },
+    integration: {
+      summary: "You modeled the full GitOps topology: declarative controller, independently-routed environments, shared state, drift detection.",
+      real_world: "This is ArgoCD/Flux architecture almost literally — app-of-apps reconciling multiple target environments, with drift dashboards as the headline feature. It's also the audit answer: every prod change has a Git commit.",
+      tradeoff: "The controller becomes critical infrastructure — if it's down, deploys stop (though running apps don't). And 'everything through Git' adds ceremony to emergency fixes; teams define break-glass procedures that re-reconcile afterwards.",
+      next_step: "You've completed the CI/CD track's canvas scenarios — test your concepts in the CI/CD Fundamentals quiz.",
+      connects_to: ["cicd-fundamentals-quiz"]
+    },
     scene: {
       nodes: [
         {

@@ -24,6 +24,29 @@ const cdnStaticSiteAcceleration: ScenarioCard = {
   objectiveResolver: ((ctx) => ({
     "cssa-origins-wired": ctx.hasCloudFront && ctx.hasS3 && ctx.connectionCoverage >= 0.75
   })) as ObjectiveResolverFn,
+  briefing: {
+    situation: "Your marketing site loads in 6 seconds from Australia because every image ships from a single server in Virginia. Meanwhile that same server also renders the dynamic dashboard, so a traffic spike on the blog slows down paying customers.",
+    role: "You're putting a CDN in front and splitting the origins: static assets from object storage, dynamic pages from compute.",
+    constraint: "One CloudFront distribution, two origins. Static requests must never touch EC2; dynamic requests must never be cached stale.",
+    question: "How do you split traffic by content type so each request is served by the cheapest thing that can serve it?"
+  },
+  activation: {
+    prior_knowledge: "You know S3 stores files and EC2 runs apps. A CDN adds a globally distributed cache layer that picks an origin per request path.",
+    mental_model: "A restaurant with a buffet and a kitchen: the CDN is the host directing guests — pre-made dishes (static assets) come straight from the buffet (S3), made-to-order meals (dynamic pages) go to the kitchen (EC2). Nobody queues at the kitchen for bread rolls.",
+    misconception_warning: "Common mistake: pointing the CDN at one origin and calling it done. The win isn't just caching — it's that static traffic stops consuming compute entirely. Origin routing is the cost lever."
+  },
+  demonstration: {
+    type: "reference_diagram",
+    content: "Reference flow: CloudFront receives all traffic; path-based rules send /assets/* to the S3 origin and everything else to the EC2 origin. Both origins hang off one distribution; the edge decides per request.",
+    caption: "One front door, two pantries — the edge picks per request."
+  },
+  integration: {
+    summary: "You built origin-split CDN delivery: static from storage, dynamic from compute, both behind one edge.",
+    real_world: "This is the standard CloudFront multi-origin setup behind almost every production website — and the first thing that makes a 6-second Australian page load become 400 ms.",
+    tradeoff: "Caching introduces invalidation: deploys must bust stale assets (hashed filenames solve this). And path-based routing rules grow into a routing table you must maintain.",
+    next_step: "Add caching to API responses, not just files, in Edge-Cached API Platform.",
+    connects_to: ["edge-cached-api-platform"]
+  },
   scene: {
     nodes: [
       {
@@ -91,6 +114,29 @@ const edgeCachedApiPlatform: ScenarioCard = {
     "ecap-cache-path": ctx.hasRedis && ctx.hasRds && ctx.connectionCoverage >= 0.78,
     "ecap-redis-position": ctx.hasLambda && ctx.hasRedis && ctx.connectionCoverage >= 0.82
   })) as ObjectiveResolverFn,
+  briefing: {
+    situation: "Your product API serves the same catalog data thousands of times a minute, and every request walks all the way to the database. The DB is at 85% CPU serving answers it already gave a second ago.",
+    role: "You're layering caches into a serverless API so repeated questions stop costing database reads.",
+    constraint: "Two cache layers in the right places: CDN in front of the API gateway for cacheable responses, Redis between Lambda and the database for hot data. Position is everything — a cache in the wrong spot caches nothing.",
+    question: "At which two points in the request path does a cache actually intercept repeated work?"
+  },
+  activation: {
+    prior_knowledge: "You know the serverless trio (API Gateway → Lambda → database) and that Redis is an in-memory store. This scenario is about *where* caches sit, not what they are.",
+    mental_model: "Two checkpoints of memory: the CDN is the receptionist who answers fully repeated questions without ringing anyone; Redis is the assistant's sticky notes — when Lambda must run, it checks notes before opening the filing cabinet (RDS).",
+    misconception_warning: "Common mistake: Redis bolted onto the side, not in the read path. A cache Lambda doesn't consult before the DB is a cache in name only — the edge must be CDN→gateway, and the data path must be Lambda→Redis→RDS."
+  },
+  demonstration: {
+    type: "reference_diagram",
+    content: "Reference flow: CloudFront caches whole API responses at the edge; misses pass to API Gateway and Lambda; Lambda checks Redis first and only falls through to RDS on a cache miss. Each layer absorbs repetition the layer behind it never sees.",
+    caption: "Caches work in series: every layer shields the one behind it."
+  },
+  integration: {
+    summary: "You positioned two cache layers so repeated reads die at the edge or in memory, not in the database.",
+    real_world: "This is the standard high-read API architecture: CloudFront response caching plus ElastiCache-in-the-read-path. It's how APIs serve 10x traffic on the same database tier.",
+    tradeoff: "Two caches mean two invalidation problems. Stale-at-the-edge and stale-in-Redis fail differently — TTL tuning is the eternal homework. Cache only what staleness can't hurt, or version your keys.",
+    next_step: "See edge routing at global scale in Global CDN & Edge Routing.",
+    connects_to: ["global-cdn-edge-routing"]
+  },
   scene: {
     nodes: [
       {
@@ -175,6 +221,29 @@ export const networkingScenarios: ScenarioCard[] = [
     objectiveResolver: ((ctx) => ({
       "net-core-path": ctx.hasRequiredNodeTypes && ctx.connectionCoverage >= 0.7
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "A new project starts Monday and someone typed 'create VPC' in the console, accepted every default, and now nothing can reach anything. There's a network, technically. There are no routes through it.",
+      role: "You're laying down the project's network foundation properly: a VPC where traffic actually has a path from the edge to compute.",
+      constraint: "End-to-end routability is the bar: VPC boundary, load balancer entry point, and compute, connected so a request can actually traverse them.",
+      question: "What turns an empty network container into a network that routes?"
+    },
+    activation: {
+      prior_knowledge: "You may know VPC as 'the network thing' from the AWS console. This scenario makes the abstraction concrete: a VPC is only useful once subnets, routes, and an ingress path exist.",
+      mental_model: "A new office building: the VPC is the building shell, subnets are the floors, routing is the elevators and corridors, and the load balancer is the reception desk. A building without corridors isn't offices — it's a sculpture.",
+      misconception_warning: "Common mistake: assuming a created VPC is a working VPC. Creation gives you an address range and nothing else; every path a packet takes exists because someone wired it."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: traffic enters at the load balancer, which lives inside the VPC and forwards to compute on an internal subnet. Edge to LB to EC2 — the minimal routable chain every later architecture extends.",
+      caption: "Routability is built, not assumed."
+    },
+    integration: {
+      summary: "You built the minimal routable network: boundary, ingress, compute, with real paths between them.",
+      real_world: "Every architecture in this app sits on top of this exact chain. In real AWS this is subnets, route tables, and an internet gateway — the things tutorials skip and incidents find.",
+      tradeoff: "Defaults get you running fast but encode decisions (public subnets, broad CIDRs) you'll pay to change later. Deliberate layout costs an hour now and saves a migration later.",
+      next_step: "Make services findable by name with DNS Service Discovery.",
+      connects_to: ["dns-service-discovery"]
+    },
     scene: {
       nodes: [
         {
@@ -327,6 +396,29 @@ export const networkingScenarios: ScenarioCard[] = [
       "net-hard-mesh": ctx.hasRequiredNodeTypes && ctx.connectionCoverage >= 0.85 && ctx.uptime >= 99,
       "net-hard-latency": ctx.hasMonitor && ctx.totalCost <= 2000
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Twelve microservices, one mystery: a checkout request fails somewhere between five services and nobody can say where. Logs are per-service islands. The last incident took six hours, four of which were 'finding which hop dropped it'.",
+      role: "You're wiring the mesh that makes every service-to-service call observable.",
+      constraint: "Full topology — network, ingress, compute, data, monitoring — at 99% uptime and under $2,000. Observability that costs more than the outages it prevents doesn't survive budget review.",
+      question: "How do you make every hop in a request's journey visible without rebuilding every service?"
+    },
+    activation: {
+      prior_knowledge: "You've built routable networks and monitored single paths. A mesh generalizes this: interception and telemetry on *every* connection, not just the front door.",
+      mental_model: "Air traffic control for requests: every service-to-service flight files a plan and is tracked on radar (the mesh's sidecars feeding the monitor). When a flight disappears, you know the exact airspace — not just 'somewhere over the Atlantic'.",
+      misconception_warning: "Common mistake: equating observability with collecting logs. Logs are per-service diaries; mesh observability is the *graph* — which hop, which latency, which error rate, correlated across the path."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: ingress feeds the meshed compute tier; every inter-service edge reports to the monitor; data-tier calls are part of the same traced graph. The monitor sees the topology you drew — that's the point.",
+      caption: "The mesh turns 'somewhere between five services' into 'hop three, 400ms, 8% errors'."
+    },
+    integration: {
+      summary: "You built end-to-end path observability across a full service topology within uptime and cost budgets.",
+      real_world: "This is Istio/Linkerd with distributed tracing (Jaeger/Tempo) — the architecture behind every 'we cut MTTR from hours to minutes' story. The budget constraint is real too: mesh sidecars and telemetry storage are notorious line items.",
+      tradeoff: "Meshes add a proxy hop to every call (latency tax) and a control plane to operate (complexity tax). Below ~10 services, the tax often exceeds the benefit — the mystery-hop problem is what justifies it.",
+      next_step: "Networking canvas track complete — verify with the Networking Fundamentals quiz.",
+      connects_to: ["networking-fundamentals-quiz"]
+    },
     scene: {
       nodes: [
         {
@@ -414,6 +506,29 @@ export const networkingScenarios: ScenarioCard[] = [
     objectiveResolver: ((ctx) => ({
       "dsd-discovery-path": ctx.hasRequiredNodeTypes && ctx.connectionCoverage >= 0.70
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Service A calls Service B by hardcoded IP. Service B got replaced last night; its new instance has a new IP. Service A is now confidently sending requests to a machine that no longer exists, and three other services have B's old address in their configs too.",
+      role: "You're introducing service discovery: services find each other by name, and the name always points at something alive.",
+      constraint: "The DNS resolver is the gateway to internal services — every service-to-service lookup goes through it. No hardcoded addresses survive this migration.",
+      question: "How do services keep finding each other when the things they're finding keep moving?"
+    },
+    activation: {
+      prior_knowledge: "You know DNS turns names into addresses on the internet. Internal service discovery is the same trick pointed inward, with answers that update as instances come and go.",
+      mental_model: "A company phone directory instead of memorized desk extensions: you dial 'Accounts Payable' (service name) and the switchboard (resolver) connects you to whoever currently sits at that desk. People change desks; the directory absorbs it.",
+      misconception_warning: "Common mistake: thinking discovery is only for huge fleets. The hardcoded-IP failure above needs exactly two services to happen — discovery is about *change*, not scale."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: services query the DNS resolver node by name; the resolver returns the current address of a healthy instance; the caller connects. The resolver is the single source of 'where is everything right now'.",
+      caption: "Names are stable; addresses are not. Route through the names."
+    },
+    integration: {
+      summary: "You replaced brittle address coupling with name-based discovery through a resolver gateway.",
+      real_world: "This is Route 53 private hosted zones, Consul, or Kubernetes' built-in service DNS — the reason `payments.internal` keeps working through every redeploy, autoscale, and instance failure.",
+      tradeoff: "The resolver becomes critical-path infrastructure: DNS down means *everything* looks down. Real systems cache aggressively and run resolvers redundantly — and DNS TTLs become an operational tuning knob.",
+      next_step: "Push routing to the global edge with Global CDN & Edge Routing.",
+      connects_to: ["global-cdn-edge-routing"]
+    },
     scene: {
       nodes: [
         {
@@ -491,6 +606,29 @@ export const networkingScenarios: ScenarioCard[] = [
       "gcer-content-db": ctx.hasRds && ctx.connectionCoverage >= 0.78,
       "gcer-health": ctx.hasMonitor && ctx.connectionCoverage >= 0.82
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Your app went global overnight — a launch in Japan tripled traffic, and Tokyo users get 300 ms round trips to your US origin. Worse: when the origin hiccupped for 90 seconds yesterday, every user worldwide saw errors simultaneously.",
+      role: "You're building the edge layer: globally cached delivery with origin failover, so distance and origin failures stop being user-visible.",
+      constraint: "CDN edge routes to both the origin server and edge cache nodes; both must reach the content database; health monitoring decides when failover kicks in.",
+      question: "How do you serve a global audience from one origin without the origin being a global single point of failure?"
+    },
+    activation: {
+      prior_knowledge: "You've split origins by content type (CDN Static Site). This scenario adds the availability dimension: caches as *failover capacity*, not just speed.",
+      mental_model: "Embassies of your origin: edge caches are local embassies serving most requests on the spot; the origin is the capital. The health monitor is the diplomatic cable — when the capital goes quiet, embassies keep serving from what they hold.",
+      misconception_warning: "Common mistake: treating CDN purely as a latency tool. A well-configured edge also *absorbs origin failure* (stale-while-revalidate, origin failover) — but only if health checks exist to trigger it. Cache without health monitoring fails at the same moment the origin does."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: the CDN edge routes requests to edge cache nodes or the origin server; both paths reach the content DB; the edge monitor tracks origin health and flips traffic to cached/failover serving when the origin degrades.",
+      caption: "Edge = speed on the good days, survival on the bad ones."
+    },
+    integration: {
+      summary: "You built globally distributed delivery where the edge handles both latency and origin failure.",
+      real_world: "This is CloudFront origin failover / Cloudflare's always-online pattern. During real origin outages, well-built edges keep serving cached content and most users never notice — that's the headline feature.",
+      tradeoff: "Serving stale during failover is a product decision, not just a technical one: stale catalog pages are fine, stale account balances are not. Define per-route staleness tolerance before the outage, not during.",
+      next_step: "Networking track's heavy build is done — check your understanding with the Load Balancer Concepts quiz.",
+      connects_to: ["load-balancer-concepts-quiz"]
+    },
     scene: {
       nodes: [
         {

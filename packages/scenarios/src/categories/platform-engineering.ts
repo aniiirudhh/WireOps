@@ -19,6 +19,29 @@ export const platformEngineeringScenarios: ScenarioCard[] = [
     objectiveResolver: ((ctx) => ({
       "pe-easy-path": ctx.hasRequiredNodeTypes && ctx.connectionCoverage >= 0.7
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Nobody knows what services exist. A team just spent two weeks building a PDF renderer that another team already runs. Onboarding a new service means asking around on Slack until someone remembers who owns the VPC.",
+      role: "You're standing up the first entry in an internal service catalog — the template every future service will copy.",
+      constraint: "A catalog entry isn't a wiki page; it's a *routable* service: shared network, compute, and an ingress endpoint, all wired. If it can't receive traffic, it isn't registered.",
+      question: "What's the minimum infrastructure that turns 'a service exists' into 'a service is discoverable and callable'?"
+    },
+    activation: {
+      prior_knowledge: "You know the VPC/LB/EC2 trio from cloud basics. Platform engineering reframes it: this trio becomes a reusable, self-service template rather than a one-off build.",
+      mental_model: "A mall directory: the shared VPC is the mall, the load balancer is the directory entry that tells visitors where to go, and the compute is the actual shop. A shop missing from the directory might as well not exist.",
+      misconception_warning: "Common mistake: thinking a catalog is documentation. A real service catalog is backed by live, routable infrastructure — the entry IS the endpoint, not a description of one."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: the shared platform VPC hosts the service; the Service Endpoint (LB) makes it routable and discoverable; the Service Compute backs it. Registering = wiring these three. Every future catalog entry repeats this exact shape.",
+      caption: "A catalog entry is infrastructure, not prose."
+    },
+    integration: {
+      summary: "You created the golden-path template: network, endpoint, compute — the repeatable unit of a service catalog.",
+      real_world: "This is Backstage's service catalog backed by real deployments, or AWS Service Catalog products. Platform teams measure success by how fast a new team can stamp out this template — minutes, not weeks.",
+      tradeoff: "Templates standardize, which means they constrain. Teams with genuinely unusual needs will fight the golden path — good platforms make the template cover 90% and the escape hatch explicit.",
+      next_step: "Automate how services get deployed onto this template with GitOps Workflow.",
+      connects_to: ["gitops-workflow"]
+    },
     scene: {
       nodes: [
         {
@@ -83,6 +106,29 @@ export const platformEngineeringScenarios: ScenarioCard[] = [
       "pe-med-path": ctx.hasRequiredNodeTypes && ctx.connectionCoverage >= 0.8,
       "pe-med-uptime": ctx.uptime >= 98 && ctx.hasMonitor
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Your platform's services deploy via a dozen bespoke scripts. When the platform team updates a base image, they file twelve tickets and wait. Config drift between what's declared and what's running is discovered by outage.",
+      role: "You're wiring the platform's reconciliation loop: declared state in, converged infrastructure out.",
+      constraint: "The loop needs all four runtime pieces connected — compute running the reconciler, ingress, persistent state, and observability proving 98%+ uptime through the path.",
+      question: "What does a self-healing 'declared state wins' loop look like when you draw it as infrastructure?"
+    },
+    activation: {
+      prior_knowledge: "If you completed GitOps Multi-Env in the CI/CD track, this is the platform-side view of the same idea: the loop itself as a service the platform owns.",
+      mental_model: "An autopilot: the destination is declared (Git), the autopilot (reconciler compute) continuously corrects course, instruments (monitor) prove you're on track, and the flight recorder (persistent state) remembers every correction.",
+      misconception_warning: "Common mistake: treating reconciliation as a deploy tool. It's a *continuous* loop — the value isn't the first deploy, it's the thousandth silent correction of drift you never had to notice."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: the reconciler compute pulls declared state, applies it through the ingress path, persists loop state, and the monitor verifies the workflow holds 98%+ uptime. Every component is part of the loop; remove one and reconciliation goes blind, stateless, or unreachable.",
+      caption: "The loop is the product: declare, converge, observe, remember."
+    },
+    integration: {
+      summary: "You modeled the platform reconciliation loop with state, observability, and uptime guarantees.",
+      real_world: "This is the platform team running ArgoCD/Flux *as a service* for product teams — the difference between 'we have GitOps' and 'GitOps is the paved road everyone is on'.",
+      tradeoff: "A platform-owned loop centralizes power and failure: a bad base-template change now propagates everywhere automatically. Progressive rollout of platform changes becomes its own discipline.",
+      next_step: "Assemble the full self-service experience in Internal Developer Platform.",
+      connects_to: ["internal-dev-platform"]
+    },
     scene: {
       nodes: [
         {
@@ -161,6 +207,29 @@ export const platformEngineeringScenarios: ScenarioCard[] = [
       "pe-hard-full": ctx.hasRequiredNodeTypes && ctx.connectionCoverage >= 0.85,
       "pe-hard-guard": ctx.uptime >= 99 && ctx.hasMonitor && ctx.totalCost <= 2000
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Developers wait four days for an environment. The 'platform' is a wiki page, three Slack channels, and a person named Dave. Dave is going on vacation. Leadership has approved building a real internal developer platform.",
+      role: "You're the platform architect assembling the full self-service stack — the thing that replaces Dave.",
+      constraint: "All five infrastructure tiers, fully wired, holding 99% uptime under a $2,000 budget. A platform that's down or over budget gets abandoned by its users faster than no platform at all.",
+      question: "Can you assemble a complete, observable, budget-fit platform path that a developer can use without filing a ticket?"
+    },
+    activation: {
+      prior_knowledge: "You've built the catalog template and the GitOps loop — this scenario composes them into the full platform: every tier present, every tier accountable to an SLO.",
+      mental_model: "A vending machine versus a counter clerk: the IDP is the vending machine for infrastructure — developers select, the machine dispenses, nobody waits for Dave. The monitor is the service light that says the machine itself is healthy.",
+      misconception_warning: "Common mistake: building the platform without an SLO for the platform. If developers can't trust it to be up, they rebuild their own shadow infrastructure — and now you maintain both."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: the platform network hosts the full path — ingress, compute, data, monitoring — at 99% uptime within $2,000/month. The exam is composition under constraints: every tier wired AND the budget respected.",
+      caption: "A platform earns adoption with reliability and loses it with a single bad week."
+    },
+    integration: {
+      summary: "You composed a complete internal developer platform: self-service path, full observability, explicit cost ceiling.",
+      real_world: "This is the Backstage + Kubernetes + golden-path stack that platform teams at Spotify, Airbnb, and others run. The uptime/cost constraint you just balanced is the actual job: platforms compete with 'just use AWS directly' on reliability and price.",
+      tradeoff: "Platforms are products with one captive customer base — underinvest and devs route around you; overbuild and you're a cost center. The $2,000 ceiling in this scenario is that tension made concrete.",
+      next_step: "Scale the platform to many teams with Multi-Tenant Platform.",
+      connects_to: ["multi-tenant-platform"]
+    },
     scene: {
       nodes: [
         {
@@ -252,6 +321,29 @@ export const platformEngineeringScenarios: ScenarioCard[] = [
       "mtp-shared-db": ctx.hasRds && ctx.connectionCoverage >= 0.78,
       "mtp-platform-monitor": ctx.hasMonitor && ctx.connectionCoverage >= 0.82
     })) as ObjectiveResolverFn,
+    briefing: {
+      situation: "Your platform won. Eight teams use it — and each one currently gets a full copy of every component. The cloud bill tripled, and the platform team spends all week applying the same patch eight times.",
+      role: "You're re-architecting for multi-tenancy: shared where cheap, isolated where it matters.",
+      constraint: "Tenants route through shared ingress to their own compute, share a partitioned data layer, and one platform monitor watches everything. Tenant workloads must stay separate; platform plumbing must not be duplicated.",
+      question: "Which components can tenants safely share, and which must each tenant own?"
+    },
+    activation: {
+      prior_knowledge: "You've built the single-tenant platform. Multi-tenancy is a partitioning decision applied to each component: share, partition, or duplicate.",
+      mental_model: "An apartment building, not a row of houses: shared lobby and utilities (ingress, monitoring), individual locked apartments (tenant compute), and one strong-walled storage basement with per-tenant cages (partitioned database).",
+      misconception_warning: "Common mistake: sharing compute between tenants to save money. The shared/isolated line exists for a reason — noisy or compromised tenant compute affects neighbors directly, while shared *routing* with per-tenant targets is safe and cheap."
+    },
+    demonstration: {
+      type: "reference_diagram",
+      content: "Reference flow: one tenant router fans out to per-tenant compute; all tenants persist into a shared, partitioned state store; a single platform monitor watches the whole estate. Count the duplicated components: only compute. That's the design.",
+      caption: "Duplicate the blast radius, share the plumbing."
+    },
+    integration: {
+      summary: "You drew the share/isolate boundary: shared ingress, data, and observability; isolated per-tenant compute.",
+      real_world: "This is Kubernetes namespaces-per-team with shared ingress controllers, or SaaS row-level tenancy in shared databases. Every multi-tenant pricing model in the industry rests on getting this boundary right.",
+      tradeoff: "Shared layers mean shared failure: a bad ingress config now takes down all eight teams at once. Multi-tenancy trades blast-radius isolation for cost and operational efficiency — know which components you made systemic.",
+      next_step: "Platform engineering canvas track complete — verify concepts in the Observability quiz.",
+      connects_to: ["observability-concepts-quiz"]
+    },
     scene: {
       nodes: [
         {

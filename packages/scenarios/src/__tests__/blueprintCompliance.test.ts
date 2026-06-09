@@ -13,41 +13,16 @@ const BLUEPRINT_FIELDS = ["briefing", "activation", "demonstration", "integratio
 // Do NOT add entries — new scenarios must be blueprint-compliant. Remove entries
 // as scenarios are migrated; the second test enforces removal once compliant.
 const LEGACY_ALLOWLIST = new Set<string>([
-  "basic-pipeline-deploy",
-  "blue-green-deployment",
-  "canary-release-rollback",
-  "cdn-static-site-acceleration",
   "cicd-fundamentals-quiz",
   "classify-cicd-pipeline-stages",
   "classify-iam-permissions",
   "configure-cdn-parameters",
-  "deploy-and-scale-ml-model",
-  "dns-service-discovery",
-  "edge-cached-api-platform",
-  "feature-store-pipeline",
-  "gitops-multi-env",
-  "gitops-workflow",
-  "global-cdn-edge-routing",
   "iam-fundamentals-quiz",
-  "iam-secure-compute",
-  "image-classification-end-to-end-training",
-  "internal-dev-platform",
   "load-balancer-concepts-quiz",
   "ml-lifecycle-quiz",
-  "model-drift-retraining",
-  "multi-tenant-platform",
   "network-security-quiz",
-  "network-segmentation",
   "networking-fundamentals-quiz",
-  "observability-concepts-quiz",
-  "pipeline-security-scan",
-  "secrets-vault-management",
-  "sentiment-analysis-data-pipeline",
-  "service-catalog-setup",
-  "service-mesh-observability",
-  "vpc-subnet-routing",
-  "waf-ddos-protection",
-  "zero-trust-architecture"
+  "observability-concepts-quiz"
 ]);
 
 function visibleScenarios(): ScenarioCard[] {
