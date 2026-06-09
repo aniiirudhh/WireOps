@@ -9,6 +9,7 @@ import {
 } from "@wireops/core";
 import { SCENARIOS } from "@wireops/scenarios";
 import { getSceneSignals } from "@/lib/sceneSignals";
+import { trackEvent } from "@/lib/telemetry";
 
 interface ValidationSuccessPayload {
   xpEarned: number;
@@ -124,6 +125,7 @@ export function useValidation({
     const modality = activeScenarioCard?.modality ?? "canvas";
 
     auditRecord({ username, action: "scenario_validate", details: activeScenarioId });
+    trackEvent("validate_attempt");
 
     const result = validateScenario({
       ...buildValidationPayload(
@@ -146,6 +148,7 @@ export function useValidation({
 
     if (result.isValid && lastAwardedScenarioId !== activeScenarioId) {
       auditRecord({ username, action: "scenario_complete", details: activeScenarioId });
+      trackEvent("validate_success");
       const autoRetrainBonus = modality === "canvas" && (currentScene?.nodes ?? []).some(
         (n) => n.type === "monitor" && Boolean(n.data.autoRetrainReady)
       );

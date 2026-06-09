@@ -100,9 +100,13 @@ Attack order per recommendation: 0.x numbers below = PRD epic numbers.
 ## Phase 1 — Core Loop Excellence (PRD §7)
 
 ### 1.1 First-run experience
-- [ ] Guided first scenario with coach marks (extends canvas-demo auto-load)
-- [ ] Landing "Try it now" → straight into guided scenario
-- [ ] Activation funnel instrumented (land → start → validate)
+- [x] Coach marks on demo canvas (`CoachMarks.tsx`: 4 steps, dismissible, shown once,
+      completion tracked)
+- [x] Landing "Try it now — no signup" → guest session (`startGuestSession` in auth
+      store, local-only, survives reload) → straight into `/canvas/canvas-demo`
+- [x] Activation funnel counters (land / demo_start / validate_attempt /
+      validate_success / tutorial_complete) in `lib/telemetry.ts`, local, no PII
+- [x] E2E: `first-run.spec.ts` covers landing → demo → coach marks → reload persistence
 
 ### 1.2 Scenario player polish
 - [x] **Reload-bounce bug fixed** (root cause was adapter mis-reading SPA-fallback
@@ -118,8 +122,15 @@ Attack order per recommendation: 0.x numbers below = PRD epic numbers.
 - [ ] Modality mix per domain per blueprint (~3 canvas / 2 slider / 2 dnd / 1 quiz)
 
 ### 1.4 Accessibility & responsive
-- [ ] WCAG 2.1 AA pass on player + picker (keyboard slider/dnd/quiz, focus mgmt, contrast)
-- [ ] <768px defined behavior (canvas read-only notice formalized)
+- [x] DnD keyboard path: click/Enter to select item → activate zone to place;
+      placed items removable by activation; aria-pressed, aria-live status,
+      focus-visible rings; instructions text added. E2E-covered.
+- [x] Slider: label htmlFor/id association, aria-valuetext (value + target range),
+      focus-visible ring. Quiz was already button-based (keyboard OK).
+- [x] Modal focus trap via Radix Dialog (pre-existing, verified)
+- [ ] Contrast audit on both themes + full picker pass (remaining)
+- [~] <768px: MobileBanner notice pre-existing; canvas read-only enforcement on
+      mobile still to formalize
 
 ### 1.5 PWA completion
 - [x] Service worker (`apps/web/public/sw.js`): shell precache, network-first

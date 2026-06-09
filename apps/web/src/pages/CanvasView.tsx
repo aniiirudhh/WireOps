@@ -28,6 +28,7 @@ import { MonitorFeedbackModal } from "@/components/MonitorFeedbackModal";
 import { DemoTooltipOverlay } from "@/components/DemoTooltipOverlay";
 import { AppFooter } from "@/components/AppFooter";
 import { NoticeToast } from "@/components/NoticeToast";
+import { CoachMarks } from "@/components/CoachMarks";
 import { Link2 } from "lucide-react";
 import { ScenarioHub } from "@/components/ScenarioHub";
 import { Button } from "@/components/ui/button";
@@ -289,6 +290,7 @@ export function CanvasView() {
   return (
     <>
       <NoticeToast message={notice} />
+      {id === "canvas-demo" && <CoachMarks />}
       <MonitorFeedbackModal
         open={feedbackModalOpen}
         onOpenChange={setFeedbackModalOpen}

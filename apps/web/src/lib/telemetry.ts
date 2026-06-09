@@ -43,6 +43,36 @@ export function initTelemetry() {
 
   window.addEventListener("error", markErrored);
   window.addEventListener("unhandledrejection", markErrored);
+
+  trackEvent("land");
+}
+
+// Activation funnel counters (PRD section 7, epic 1.1). Local-only, no PII.
+const FUNNEL_KEY = "wireops-telemetry-funnel";
+
+export type FunnelEvent =
+  | "land"
+  | "demo_start"
+  | "scenario_start"
+  | "validate_attempt"
+  | "validate_success"
+  | "tutorial_complete";
+
+export function trackEvent(event: FunnelEvent) {
+  try {
+    const raw = localStorage.getItem(FUNNEL_KEY);
+    const counts = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    localStorage.setItem(FUNNEL_KEY, JSON.stringify({ ...counts, [event]: (counts[event] ?? 0) + 1 }));
+  } catch {}
+}
+
+export function funnelSnapshot(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(FUNNEL_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
 }
 
 export function crashFreeRate(): number | null {

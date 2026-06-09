@@ -18,6 +18,7 @@ import { useScenarioNavigation } from "@/hooks/useScenarioNavigation";
 
 interface LandingHeroProps {
   onGetStarted: () => void;
+  onTryDemo: () => void;
 }
 
 const ICONS: Record<string, LucideIcon> = {
@@ -133,7 +134,7 @@ function HeroPreview() {
   );
 }
 
-export const LandingHero = memo(function LandingHero({ onGetStarted }: LandingHeroProps) {
+export const LandingHero = memo(function LandingHero({ onGetStarted, onTryDemo }: LandingHeroProps) {
   const scenarioCount = useScenarioStore((s) => Object.keys(s.catalog).length);
   const xp = useProgressStore((s) => s.xp);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -177,8 +178,11 @@ export const LandingHero = memo(function LandingHero({ onGetStarted }: LandingHe
                 and AI/ML workflows — all in the browser. No YAML tears required.
               </p>
               <div className="hero-ctas">
-                <button className="btn btn-primary btn-lg" onClick={onGetStarted}>
-                  Get Started <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <button className="btn btn-primary btn-lg" onClick={onTryDemo}>
+                  Try it now — no signup <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button className="btn btn-lg" onClick={onGetStarted}>
+                  Sign in
                 </button>
               </div>
               <div className="hero-meta">

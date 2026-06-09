@@ -12,6 +12,7 @@ import {
   useSessionStore
 } from "@wireops/core";
 import { THEME_STORAGE_KEY, getInitialTheme, type ThemeMode } from "@/lib/theme";
+import { trackEvent } from "@/lib/telemetry";
 import { AppHeader } from "@/components/AppHeader";
 import { MobileBanner } from "@/components/MobileBanner";
 import { NoticeToast } from "@/components/NoticeToast";
@@ -124,6 +125,15 @@ export default function App() {
     setAuthModalOpen(true);
   }, []);
 
+  const handleTryDemo = useCallback(async () => {
+    if (!useAuthStore.getState().isAuthenticated) {
+      useAuthStore.getState().startGuestSession();
+      await initializeUserSession("guest");
+    }
+    trackEvent("demo_start");
+    void navigate("/canvas/canvas-demo");
+  }, [initializeUserSession, navigate]);
+
   const handleCloseAuthFlow = useCallback(() => {
     setAuthModalOpen(false);
     setAuthFlowStage((prev) => (prev === "completed" ? prev : "idle"));
@@ -158,6 +168,7 @@ export default function App() {
 
       <AppRouter
         onGetStarted={handleOpenAuthFlow}
+        onTryDemo={() => void handleTryDemo()}
         canRedirectAuthenticated={authFlowStage === "completed" && !authModalOpen}
       />
     </div>

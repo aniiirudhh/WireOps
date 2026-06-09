@@ -56,7 +56,9 @@ export function SliderChallenge({
             <div key={slider.id} className={`space-y-3 p-4 rounded-lg border ${sliderBorderColor}`}>
               <div className="flex items-start justify-between">
                 <div>
-                  <label className="block text-sm font-medium text-slate-200">{slider.label}</label>
+                  <label htmlFor={`slider-${slider.id}`} className="block text-sm font-medium text-slate-200">
+                    {slider.label}
+                  </label>
                   <p className="text-xs text-slate-400 mt-1">{slider.description}</p>
                 </div>
                 <div className="text-right">
@@ -68,6 +70,7 @@ export function SliderChallenge({
               </div>
 
               <input
+                id={`slider-${slider.id}`}
                 type="range"
                 min={slider.min}
                 max={slider.max}
@@ -75,7 +78,8 @@ export function SliderChallenge({
                 value={currentValue}
                 onChange={(e) => handleSliderChange(slider.id, parseFloat(e.target.value))}
                 disabled={disabled}
-                className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-sky-400 disabled:opacity-50"
+                aria-valuetext={`${currentValue}${slider.unit ? ` ${slider.unit}` : ""}, target ${slider.targetMin} to ${slider.targetMax}`}
+                className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-sky-400 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               />
 
               <div className="flex justify-between text-xs text-slate-400">

@@ -13,6 +13,7 @@ interface AuthState {
   requestLoginCode: (input: { email: string; role: UserRole }) => Promise<{ ok: boolean; message?: string; data?: { code?: string } }>;
   verifyLoginCode: (input: { email: string; code: string }) => Promise<{ ok: boolean; message?: string; data?: { email?: string; role?: UserRole } }>;
   setRole: (role: UserRole) => void;
+  startGuestSession: () => void;
   logout: () => Promise<void>;
   initializeSession: () => Promise<void>;
 }
@@ -55,6 +56,19 @@ export const useAuthStore = create<AuthState>()(
           return result;
         },
         setRole: (role) => set({ role }, false, "auth/setRole"),
+        // Local guest session for the "try the demo" path — no backend involved,
+        // progress lives entirely in local storage/Dexie (free-tier guarantee).
+        startGuestSession: () =>
+          set(
+            {
+              isAuthenticated: true,
+              username: "guest",
+              role: "Developer",
+              isLoginModalOpen: false
+            },
+            false,
+            "auth/startGuestSession"
+          ),
         logout: async () => {
           await getAuthAdapter().logout();
           set(
@@ -69,6 +83,11 @@ export const useAuthStore = create<AuthState>()(
           );
         },
         initializeSession: async () => {
+          // Guest sessions are purely local — don't let a null backend session
+          // log the guest out on reload.
+          const current = useAuthStore.getState();
+          if (current.isAuthenticated && current.username === "guest") return;
+
           const session = await getAuthAdapter().getSession();
           set(
             {

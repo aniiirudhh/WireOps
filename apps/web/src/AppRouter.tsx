@@ -25,10 +25,11 @@ const pageTransition = {
 
 interface AppRouterProps {
   onGetStarted: () => void;
+  onTryDemo: () => void;
   canRedirectAuthenticated: boolean;
 }
 
-export function AppRouter({ onGetStarted, canRedirectAuthenticated }: AppRouterProps) {
+export function AppRouter({ onGetStarted, onTryDemo, canRedirectAuthenticated }: AppRouterProps) {
   const location = useLocation();
 
   return (
@@ -40,7 +41,7 @@ export function AppRouter({ onGetStarted, canRedirectAuthenticated }: AppRouterP
         <Routes location={location}>
           <Route
             path="/"
-            element={<LandingPage onGetStarted={onGetStarted} canRedirectAuthenticated={canRedirectAuthenticated} />}
+            element={<LandingPage onGetStarted={onGetStarted} onTryDemo={onTryDemo} canRedirectAuthenticated={canRedirectAuthenticated} />}
           />
           <Route
             path="/scenarios"

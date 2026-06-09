@@ -29,6 +29,9 @@ export function DnDChallenge({
 
   const draggingItemRef = useRef<{ id: string; source: string | null } | null>(null);
   const zoneRefs = useRef<Record<string, HTMLDivElement>>({});
+  // Keyboard path: select an item, then activate a zone to place it.
+  const [selectedItem, setSelectedItem] = useState<{ id: string; source: string | null } | null>(null);
+  const [liveStatus, setLiveStatus] = useState("");
 
   useEffect(() => {
     onPlacementChange(placements);
@@ -39,6 +42,27 @@ export function DnDChallenge({
     return !isPlaced;
   });
 
+  const placeItem = (moving: { id: string; source: string | null }, zoneId: string) => {
+    const zone = zones.find((z) => z.id === zoneId);
+    if (!zone || !zone.acceptedItemIds.includes(moving.id)) return false;
+    const maxItems = zone.maxItems ?? Infinity;
+    if ((placements[zoneId]?.length ?? 0) >= maxItems) return false;
+
+    setPlacements((prev) => {
+      const newPlacements = { ...prev };
+      // Remove from source if moving between zones
+      if (moving.source && moving.source !== zoneId) {
+        newPlacements[moving.source] = (newPlacements[moving.source] ?? []).filter(
+          (id) => id !== moving.id
+        );
+      }
+      // Add to target zone
+      newPlacements[zoneId] = [...(newPlacements[zoneId] ?? []), moving.id];
+      return newPlacements;
+    });
+    return true;
+  };
+
   const handleDragStart = (itemId: string, sourceZoneId: string | null) => {
     if (disabled) return;
     draggingItemRef.current = { id: itemId, source: sourceZoneId };
@@ -47,31 +71,35 @@ export function DnDChallenge({
   const handleDrop = (zoneId: string) => {
     const draggingItem = draggingItemRef.current;
     if (!draggingItem || disabled) return;
-
-    const zone = zones.find((z) => z.id === zoneId);
-    if (zone && zone.acceptedItemIds.includes(draggingItem.id)) {
-      const maxItems = zone.maxItems ?? Infinity;
-      if ((placements[zoneId]?.length ?? 0) < maxItems) {
-        setPlacements((prev) => {
-          const newPlacements = { ...prev };
-          // Remove from source if moving between zones
-          if (draggingItem.source && draggingItem.source !== zoneId) {
-            newPlacements[draggingItem.source] = (
-              newPlacements[draggingItem.source] ?? []
-            ).filter((id) => id !== draggingItem.id);
-          }
-          // Add to target zone
-          newPlacements[zoneId] = [...(newPlacements[zoneId] ?? []), draggingItem.id];
-          return newPlacements;
-        });
-      }
-    }
-
+    placeItem(draggingItem, zoneId);
     draggingItemRef.current = null;
   };
 
   const handleDragEnd = () => {
     draggingItemRef.current = null;
+  };
+
+  const handleItemSelect = (itemId: string, sourceZoneId: string | null, label: string) => {
+    if (disabled) return;
+    if (selectedItem?.id === itemId) {
+      setSelectedItem(null);
+      setLiveStatus("Selection cleared.");
+      return;
+    }
+    setSelectedItem({ id: itemId, source: sourceZoneId });
+    setLiveStatus(`${label} selected. Choose a zone to place it.`);
+  };
+
+  const handleZoneActivate = (zoneId: string, zoneLabel: string) => {
+    if (disabled || !selectedItem) return;
+    const item = items.find((i) => i.id === selectedItem.id);
+    const placed = placeItem(selectedItem, zoneId);
+    setLiveStatus(
+      placed
+        ? `${item?.label ?? "Item"} placed in ${zoneLabel}.`
+        : `${item?.label ?? "Item"} does not fit in ${zoneLabel}.`
+    );
+    if (placed) setSelectedItem(null);
   };
 
   const handleRemoveFromZone = (zoneId: string, itemId: string) => {
@@ -89,23 +117,38 @@ export function DnDChallenge({
       </CardHeader>
       <CardContent className="space-y-8">
         {/* Unplaced Items Pool */}
+        <p aria-live="polite" className="sr-only">
+          {liveStatus}
+        </p>
         <div className="space-y-2">
           <h3 className="text-sm font-medium text-slate-200">Available Items</h3>
+          <p className="text-xs text-slate-400">
+            Drag items into zones, or click an item to select it and then click a zone to place it.
+            Click a placed item to return it to the pool.
+          </p>
           <div className="p-4 rounded-lg border border-sky-400/20 bg-sky-500/5 min-h-24 flex flex-wrap gap-2 items-start content-start">
             {unplacedItems.length === 0 ? (
               <p className="text-xs text-slate-400 w-full">All items placed</p>
             ) : (
               unplacedItems.map((item) => (
-                <div
+                <button
                   key={item.id}
+                  type="button"
                   draggable={!disabled}
+                  disabled={disabled}
                   onDragStart={() => handleDragStart(item.id, null)}
                   onDragEnd={handleDragEnd}
-                  className="px-3 py-2 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-200 text-xs font-medium cursor-move hover:bg-sky-500/30 transition-colors select-none"
+                  onClick={() => handleItemSelect(item.id, null, item.label)}
+                  aria-pressed={selectedItem?.id === item.id}
+                  className={`px-3 py-2 rounded-lg border text-xs font-medium cursor-move transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                    selectedItem?.id === item.id
+                      ? "bg-sky-500/40 border-sky-300 text-sky-100 ring-2 ring-sky-400"
+                      : "bg-sky-500/20 border-sky-400/40 text-sky-200 hover:bg-sky-500/30"
+                  }`}
                   title={item.description}
                 >
                   {item.label}
-                </div>
+                </button>
               ))
             )}
           </div>
@@ -134,7 +177,19 @@ export function DnDChallenge({
                 }}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={() => handleDrop(zone.id)}
-                className={`p-4 rounded-lg border-2 border-dashed ${borderColor} min-h-32 transition-colors`}
+                onClick={() => handleZoneActivate(zone.id, zone.label)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleZoneActivate(zone.id, zone.label);
+                  }
+                }}
+                role="button"
+                tabIndex={disabled ? -1 : 0}
+                aria-label={`${zone.label} zone${selectedItem ? ", press Enter to place the selected item" : ""}`}
+                className={`p-4 rounded-lg border-2 border-dashed ${borderColor} min-h-32 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                  selectedItem ? "cursor-pointer" : ""
+                }`}
               >
                 <div className="mb-3">
                   <h4 className="text-sm font-medium text-slate-200">{zone.label}</h4>
@@ -155,16 +210,24 @@ export function DnDChallenge({
                       : "bg-amber-500/20 border-amber-400/40 text-amber-200";
 
                     return (
-                      <div
+                      <button
                         key={itemId}
+                        type="button"
                         draggable={!disabled}
+                        disabled={disabled}
                         onDragStart={() => handleDragStart(itemId, zone.id)}
                         onDragEnd={handleDragEnd}
-                        className={`px-3 py-2 rounded-lg border ${itemBg} text-xs font-medium cursor-move hover:opacity-80 transition-opacity flex items-center justify-between group`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleRemoveFromZone(zone.id, itemId);
+                          setLiveStatus(`${item?.label ?? "Item"} returned to the pool.`);
+                        }}
+                        aria-label={`Remove ${item?.label ?? "item"} from ${zone.label}`}
+                        className={`w-full px-3 py-2 rounded-lg border ${itemBg} text-xs font-medium cursor-move hover:opacity-80 transition-opacity flex items-center justify-between group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400`}
                       >
                         <span>{item?.label}</span>
-                        {isCorrect && <CheckCircle2 className="w-4 h-4" />}
-                      </div>
+                        {isCorrect && <CheckCircle2 className="w-4 h-4" aria-hidden="true" />}
+                      </button>
                     );
                   })}
                   {placedItemsInZone.length === 0 && (

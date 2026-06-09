@@ -5,10 +5,11 @@ import { LandingHero } from "@/components/LandingHero";
 
 interface LandingPageProps {
   onGetStarted: () => void;
+  onTryDemo: () => void;
   canRedirectAuthenticated: boolean;
 }
 
-export function LandingPage({ onGetStarted, canRedirectAuthenticated }: LandingPageProps) {
+export function LandingPage({ onGetStarted, onTryDemo, canRedirectAuthenticated }: LandingPageProps) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const navigate = useNavigate();
   const location = useLocation();
@@ -27,5 +28,5 @@ export function LandingPage({ onGetStarted, canRedirectAuthenticated }: LandingP
     }
   }, [canRedirectAuthenticated, isAuthenticated, location.search, navigate]);
 
-  return <LandingHero onGetStarted={onGetStarted} />;
+  return <LandingHero onGetStarted={onGetStarted} onTryDemo={onTryDemo} />;
 }
