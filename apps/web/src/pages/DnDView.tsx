@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useScenarioStore, isScenarioId, useAuthStore, useAuditStore, useProgressStore } from "@wireops/core";
-import { SCENARIOS } from "@wireops/scenarios";
+import { isScenarioId, useAuthStore, useAuditStore, useProgressStore } from "@wireops/core";
+import { SCENARIOS, normalizeHints } from "@wireops/scenarios";
 import { DnDChallenge } from "@/components/DnDChallenge";
-import { ScenarioValidationPanel } from "@/components/ScenarioValidationPanel";
+import { ValidateGate } from "@/components/ValidateGate";
 import { NoticeToast } from "@/components/NoticeToast";
-import { ChallengePageHeader } from "@/components/ChallengePageHeader";
-import { BriefingPanel } from "@/components/BriefingPanel";
+import { ProblemShell } from "@/components/ProblemShell";
 import { DebriefPanel } from "@/components/DebriefPanel";
 import { useValidation } from "@/hooks/useValidation";
 import { useScenarioNavigation } from "@/hooks/useScenarioNavigation";
@@ -18,10 +17,10 @@ function getDifficulty(xpReward: number): string {
   return "Easy";
 }
 
-function getDifficultyClass(difficulty: string): string {
-  if (difficulty === "Hard") return "bg-rose-500/10 text-rose-200 border-rose-400/40";
-  if (difficulty === "Medium") return "bg-amber-500/10 text-amber-200 border-amber-400/40";
-  return "bg-emerald-500/10 text-emerald-200 border-emerald-400/40";
+function getEstimatedTime(xpReward: number): string {
+  if (xpReward >= 240) return "15-20m";
+  if (xpReward >= 170) return "10-15m";
+  return "5-10m";
 }
 
 export function DnDView() {
@@ -29,8 +28,6 @@ export function DnDView() {
   const navigate = useNavigate();
   const { navigateToScenario } = useScenarioNavigation();
 
-  const getObjectiveFeedback = useScenarioStore((state) => state.getObjectiveFeedback);
-  const scenarioCatalog = useScenarioStore((state) => state.catalog);
   const auditRecord = useAuditStore((state) => state.record);
   const xp = useProgressStore((state) => state.xp);
   const level = useProgressStore((state) => state.level);
@@ -57,11 +54,7 @@ export function DnDView() {
   }, []);
 
   const scenario = useMemo(() => SCENARIOS.find((s) => s.id === id), [id]);
-  const scenarioDef = useMemo(
-    () => (id && isScenarioId(id) ? scenarioCatalog[id] ?? null : null),
-    [id, scenarioCatalog]
-  );
-  const { validationNotice, lastValidation, handleValidateScenario } = useValidation({
+  const { lastValidation, handleValidateScenario } = useValidation({
     activeScenarioId: id ?? null,
     currentDnDPlacements: placements,
     showNotice,
@@ -95,29 +88,44 @@ export function DnDView() {
   }
 
   const difficulty = getDifficulty(scenario.xpReward);
+  const failedFeedback = lastValidation && !lastValidation.isValid ? lastValidation.feedback : [];
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6">
+    <>
       <NoticeToast message={notice} />
-      <ChallengePageHeader
+      <ProblemShell
+        modality="dnd"
         title={scenario.title}
         xpReward={scenario.xpReward}
+        time={getEstimatedTime(scenario.xpReward)}
         difficulty={difficulty}
-        difficultyClass={getDifficultyClass(difficulty)}
-        modality="dnd"
-      />
-      {scenario.briefing && !debriefState.open && (
+        onBack={() => navigate("/scenarios")}
+        briefing={scenario.briefing}
+        activation={scenario.activation}
+        demonstration={scenario.demonstration}
+        hints={normalizeHints(scenario.hints)}
+      >
+        <DnDChallenge
+          key={id}
+          title={scenario.scene.title}
+          description={scenario.scene.description}
+          items={scenario.scene.dndItems}
+          zones={scenario.scene.dndZones}
+          onPlacementChange={setPlacements}
+          validationResult={lastValidation}
+        />
         <div className="mt-4">
-          <BriefingPanel
-            briefing={scenario.briefing}
-            activation={scenario.activation}
-            demonstration={scenario.demonstration}
-            defaultExpanded={true}
+          <ValidateGate
+            feedback={failedFeedback}
+            onValidate={handleValidateScenario}
+            label="Validate placement"
+            hint="Drag each item into the right zone, then validate to claim XP."
           />
         </div>
-      )}
-      {debriefState.open ? (
-        <div className="mt-4">
+      </ProblemShell>
+
+      {debriefState.open && (
+        <div className="debrief-overlay">
           <DebriefPanel
             integration={scenario.integration ?? fallbackIntegration}
             scenarioTitle={scenario.title}
@@ -137,30 +145,7 @@ export function DnDView() {
             onBackToPicker={() => navigate("/scenarios")}
           />
         </div>
-      ) : (
-        <>
-          <DnDChallenge
-            key={id}
-            title={scenario.scene.title}
-            description={scenario.scene.description}
-            items={scenario.scene.dndItems}
-            zones={scenario.scene.dndZones}
-            onPlacementChange={setPlacements}
-            validationResult={lastValidation}
-          />
-          <div className="mt-4">
-            <ScenarioValidationPanel
-              activeScenario={scenarioDef}
-              lastValidation={lastValidation}
-              successCards={[]}
-              validationNotice={validationNotice}
-              onValidate={handleValidateScenario}
-              modality="dnd"
-              objectiveFeedback={id && isScenarioId(id) ? getObjectiveFeedback(id) : {}}
-            />
-          </div>
-        </>
       )}
-    </div>
+    </>
   );
 }

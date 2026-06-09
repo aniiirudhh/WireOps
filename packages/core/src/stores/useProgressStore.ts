@@ -205,7 +205,19 @@ export const useProgressStore = create<ProgressState>()(
         partialize: (state) => ({
           xp: state.xp,
           level: state.level
-        })
+        }),
+        // Harden against tampered/corrupt localStorage: clamp xp to a finite
+        // non-negative integer and recompute level from it (never trust persisted level).
+        merge: (persisted, current) => {
+          const raw = (persisted as Partial<ProgressState> | undefined)?.xp;
+          const safeXp =
+            typeof raw === "number" && Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 0;
+          return {
+            ...current,
+            xp: safeXp,
+            level: resolveLevelByXp(safeXp)
+          };
+        }
       }
     ),
     {

@@ -293,8 +293,8 @@ export function CanvasView() {
         onSubmit={() => void handleSubmitFeedback()}
       />
 
-      <main className="mx-auto grid max-w-[1600px] gap-4 px-4 py-4 md:grid-cols-[320px_1fr] md:px-6 md:py-6">
-        <aside className="space-y-4">
+      <main className="prob-shell">
+        <aside className="prob-side">
           <XPBadgePanel
             username={username}
             role={role ?? "Developer"}
@@ -332,25 +332,17 @@ export function CanvasView() {
             onOpenFeedback={() => setFeedbackModalOpen(true)}
           />
 
-          <Card>
-            <CardContent className="pt-4">
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-full gap-2"
-                onClick={() => void handleShare()}
-              >
-                <Link2 className="h-4 w-4" />
-                Copy Share Link
-              </Button>
-              <p className="mt-2 text-center text-xs text-muted-foreground">
-                Encodes your current canvas as a shareable URL
-              </p>
-            </CardContent>
-          </Card>
+          <div className="prob-block">
+            <button className="btn" style={{ width: "100%" }} onClick={() => void handleShare()}>
+              <Link2 className="h-4 w-4" /> Copy Share Link
+            </button>
+            <p style={{ marginTop: 8, textAlign: "center", fontSize: 11, color: "var(--ink-3)" }}>
+              Encodes your current canvas as a shareable URL
+            </p>
+          </div>
         </aside>
 
-        <section className="space-y-4">
+        <section className="prob-main space-y-4">
           <ScenarioHub
             scenarios={SCENARIOS}
             categories={scenarioCategories}

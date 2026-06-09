@@ -1,10 +1,8 @@
 import { memo } from "react";
 import type { LevelLabel, UserRole } from "@wireops/core";
-import { ArrowLeft, BadgeCheck, BarChart3, LogOut, Moon, Share2, Sparkles, Sun } from "lucide-react";
+import { XP_LEVELS, useAuthStore, useProgressStore } from "@wireops/core";
+import { ArrowLeft, ArrowRight, BarChart3, LogOut, Moon, Share2, Sun } from "lucide-react";
 import type { ThemeMode } from "@/lib/theme";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { HeaderXPBar } from "@/components/HeaderXPBar";
 
 interface AppHeaderProps {
   theme: ThemeMode;
@@ -24,100 +22,106 @@ interface AppHeaderProps {
   onNavigateAdmin?: () => void;
 }
 
+function Logo({ size = 22 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <circle cx="16" cy="16" r="3" fill="#4FC3E0" />
+      <circle cx="6" cy="6" r="2" fill="#4FC3E0" opacity="0.9" />
+      <circle cx="26" cy="6" r="2" fill="#4FC3E0" opacity="0.6" />
+      <circle cx="6" cy="26" r="2" fill="#4FC3E0" opacity="0.6" />
+      <circle cx="26" cy="26" r="2" fill="#4FC3E0" opacity="0.9" />
+      <path d="M8 8 14 14M24 8 18 14M8 24 14 18M24 24 18 18" stroke="#4FC3E0" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/**
+ * Real XP/level HUD — bound to the live progress + auth stores.
+ * Progress is computed against XP_LEVELS thresholds (no fabricated "/500").
+ * The design's streak chip is intentionally omitted: the app has no streak data.
+ */
+function PlayerHud() {
+  const xp = useProgressStore((s) => s.xp);
+  const levelLabel = useProgressStore((s) => s.level);
+  const username = useAuthStore((s) => s.username);
+
+  const idx = XP_LEVELS.reduce((acc, entry, i) => (xp >= entry.minXp ? i : acc), 0);
+  const currentThreshold = XP_LEVELS[idx]?.minXp ?? 0;
+  const nextThreshold = XP_LEVELS[idx + 1]?.minXp;
+  const goal = nextThreshold !== undefined ? nextThreshold - currentThreshold : Math.max(xp - currentThreshold, 1);
+  const current = Math.min(Math.max(0, xp - currentThreshold), goal);
+  const pct = goal > 0 ? (current / goal) * 100 : 100;
+  const avatar = username ? username.charAt(0).toUpperCase() : "◉";
+
+  return (
+    <div className="hud" role="status" aria-label="Player progress">
+      <div className="hud-ava">{avatar}</div>
+      <div className="hud-meta">
+        <div className="hud-top">
+          <b>{username || "guest"}</b>
+          <span>{levelLabel} · {current}/{goal} XP</span>
+        </div>
+        <div className="hud-bar">
+          <div className="hud-bar-fill" style={{ width: `${pct}%` }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export const AppHeader = memo(function AppHeader({
   theme,
   onToggleTheme,
   isAuthenticated,
   role,
-  badgeLevel,
   onShare,
   onLogout,
   onStartLearning,
-  xp,
-  level,
   onBackToScenarios,
-  onNavigateAdmin
+  onNavigateAdmin,
 }: AppHeaderProps) {
   return (
-    <header className="sticky top-0 z-20 border-b border-border bg-background/70 backdrop-blur-md">
-      {/* Row 1: logo + nav + auth actions */}
-      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
-        <div className="flex items-center gap-2">
-          {/* Back to scenarios button */}
-          {onBackToScenarios && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onBackToScenarios}
-              className="mr-1 gap-1.5 text-muted-foreground hover:text-foreground"
-              aria-label="Back to scenario picker"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Scenarios
-            </Button>
-          )}
-
-          <div className="grid h-9 w-9 place-items-center rounded-xl border border-border bg-card/60">
-            <Sparkles className="h-4 w-4 text-sky-300" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="text-sm font-semibold tracking-tight md:text-base">WireOps</h1>
-            <p className="text-[11px] text-muted-foreground md:text-xs">Gamified Cloud + AI/ML simulations</p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={onToggleTheme} aria-label="Toggle dark mode">
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            {theme === "dark" ? "Light" : "Dark"}
-          </Button>
-
-          {isAuthenticated ? (
-            <>
-              {role === "Admin" && (
-                <>
-                  <Badge className="border-amber-500/40 bg-amber-500/10 text-amber-300" aria-label="Admin role">
-                    Admin
-                  </Badge>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onNavigateAdmin?.()}
-                    className="gap-1.5 border-amber-500/30 text-amber-300 hover:bg-amber-500/10"
-                  >
-                    <BarChart3 className="h-4 w-4" />
-                    Analytics
-                  </Button>
-                </>
-              )}
-              {role !== "Admin" && (
-                <Badge variant="secondary" aria-label="Current role">
-                  {role}
-                </Badge>
-              )}
-              <Badge aria-label="Current level">{badgeLevel}</Badge>
-              <Button variant="outline" size="sm" onClick={onShare}>
-                <Share2 className="h-4 w-4" />
-                Share URL
-              </Button>
-              <Button variant="ghost" size="sm" onClick={onLogout}>
-                <LogOut className="h-4 w-4" />
-                Logout
-              </Button>
-            </>
-          ) : (
-            <Button size="sm" onClick={onStartLearning}>
-              <BadgeCheck className="h-4 w-4" />
-              Start Learning
-            </Button>
-          )}
+    <header className="nav">
+      <div className="brand">
+        {onBackToScenarios && (
+          <button className="chip ghost" onClick={onBackToScenarios} aria-label="Back to scenario picker" style={{ marginRight: 4 }}>
+            <ArrowLeft className="h-3.5 w-3.5" /> Scenarios
+          </button>
+        )}
+        <div className="brand-mark"><Logo size={20} /></div>
+        <div>
+          <div className="brand-name">WireOps</div>
+          <div className="brand-tag">Gamified Cloud · AI/ML simulations</div>
         </div>
       </div>
 
-      {/* Row 2: XP bar — only when in canvas view (xp prop provided) */}
-      {xp !== undefined && level !== undefined && (
-        <HeaderXPBar xp={xp} level={level} />
-      )}
+      <div className="nav-right">
+        <button className="chip ghost" onClick={onToggleTheme} aria-label="Toggle dark mode">
+          {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+          {theme === "dark" ? "Light" : "Dark"}
+        </button>
+
+        {isAuthenticated ? (
+          <>
+            {role === "Admin" && (
+              <button className="chip active" onClick={() => onNavigateAdmin?.()} aria-label="Admin analytics">
+                <BarChart3 className="h-3.5 w-3.5" /> Analytics
+              </button>
+            )}
+            <PlayerHud />
+            <button className="chip ghost" onClick={onShare} aria-label="Share URL">
+              <Share2 className="h-3.5 w-3.5" /> Share
+            </button>
+            <button className="chip ghost" onClick={onLogout} aria-label="Log out">
+              <LogOut className="h-3.5 w-3.5" /> Logout
+            </button>
+          </>
+        ) : (
+          <button className="btn btn-primary btn-sm" onClick={onStartLearning}>
+            Get Started <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
     </header>
   );
 });

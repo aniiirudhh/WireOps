@@ -1,11 +1,7 @@
-import { useMemo, useState } from "react";
-import { motion } from "framer-motion";
-import { Mail, ShieldCheck } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, Lock, Mail, ShieldCheck } from "lucide-react";
 import { useAuthStore, useAuditStore, type UserRole } from "@wireops/core";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 interface AuthChoiceModalProps {
   open: boolean;
@@ -28,9 +24,26 @@ export function AuthChoiceModal({ open, onClose, onSaveSuccess, onContinue }: Au
   const [isVerifying, setIsVerifying] = useState(false);
   const [isContinuing, setIsContinuing] = useState(false);
   const [isVerified, setIsVerified] = useState(false);
+  // Client-side throttle: block code re-requests for 30s to curb spam/abuse.
+  const [cooldown, setCooldown] = useState(0);
 
-  const canRequestCode = useMemo(() => email.trim().includes("@"), [email]);
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
+  const canRequestCode = useMemo(
+    () => email.trim().includes("@") && cooldown === 0,
+    [email, cooldown]
+  );
   const canVerify = useMemo(() => isVerified || code.trim().length >= 4, [code, isVerified]);
+
+  const resetFeedback = () => {
+    setError("");
+    setSuccessMessage("");
+    setIsVerified(false);
+  };
 
   const handleRequestCode = async () => {
     if (!canRequestCode || isSendingCode) return;
@@ -49,6 +62,7 @@ export function AuthChoiceModal({ open, onClose, onSaveSuccess, onContinue }: Au
 
     setRole(derivedRole);
     setError("");
+    setCooldown(30);
     setSuccessMessage("Code sent. Check your inbox, then verify to continue.");
   };
 
@@ -82,83 +96,85 @@ export function AuthChoiceModal({ open, onClose, onSaveSuccess, onContinue }: Au
 
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogContent className="glass-panel border-white/10 bg-background/90 backdrop-blur-xl sm:max-w-[520px]">
-        <motion.div initial={{ opacity: 0, scale: 0.96, y: 4 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 0.22, ease: "easeOut" }} className="p-6">
-          <DialogHeader className="mb-5">
-            <DialogTitle className="text-xl font-semibold">Start your session</DialogTitle>
-            <DialogDescription className="text-sm text-muted-foreground">
-              Use email login codes for a shared Cloudflare session. No passwords stored in the browser.
-            </DialogDescription>
-          </DialogHeader>
+      <DialogContent className="border-0 bg-transparent p-0 shadow-none sm:max-w-[460px]">
+        <div className="modal">
+          <DialogTitle asChild>
+            <h2>Start your session</h2>
+          </DialogTitle>
+          <DialogDescription asChild>
+            <p className="lead">
+              Sign in with an email login code for a shared Cloudflare session. No passwords stored in the browser.
+            </p>
+          </DialogDescription>
 
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="ac-email" className="text-sm">Email</Label>
-              <div className="relative">
-                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="ac-email"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    setError("");
-                    setSuccessMessage("");
-                    setIsVerified(false);
-                  }}
-                  placeholder="name@example.com"
-                  className="pl-9"
-                  autoFocus
-                  onKeyDown={(e) => e.key === "Enter" && void handleRequestCode()}
-                />
-              </div>
+          <div className="field">
+            <label htmlFor="ac-email">Email</label>
+            <div className="input-wrap">
+              <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: "var(--ink-3)" }} />
+              <input
+                id="ac-email"
+                className={`input ${email ? "" : "idle"}`}
+                style={{ paddingLeft: 38 }}
+                value={email}
+                onChange={(e) => { setEmail(e.target.value); resetFeedback(); }}
+                placeholder="name@example.com"
+                autoFocus
+                onKeyDown={(e) => e.key === "Enter" && void handleRequestCode()}
+              />
             </div>
+          </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="ac-code" className="text-sm">Login code</Label>
-              <div className="relative">
-                <ShieldCheck className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="ac-code"
-                  value={code}
-                  onChange={(e) => {
-                    setCode(e.target.value);
-                    setError("");
-                    setSuccessMessage("");
-                    setIsVerified(false);
-                  }}
-                  placeholder="6-digit code"
-                  className="pl-9"
-                  onKeyDown={(e) => e.key === "Enter" && void handleVerify()}
-                />
-              </div>
+          <div className="field">
+            <label htmlFor="ac-code">Login code</label>
+            <div className="input-wrap">
+              <ShieldCheck className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: "var(--ink-3)" }} />
+              <input
+                id="ac-code"
+                className="input idle"
+                style={{ paddingLeft: 38 }}
+                value={code}
+                onChange={(e) => { setCode(e.target.value); resetFeedback(); }}
+                placeholder="6-digit code"
+                onKeyDown={(e) => e.key === "Enter" && void handleVerify()}
+              />
             </div>
-
-            {error ? <p className="text-sm text-rose-300">{error}</p> : null}
-            {successMessage ? <p className="text-sm text-emerald-300">{successMessage}</p> : null}
           </div>
 
-          <div className="mt-6 flex gap-3">
-            <motion.div className="flex-1" whileHover={{ scale: canRequestCode && !isSendingCode ? 1.01 : 1 }} whileTap={{ scale: canRequestCode && !isSendingCode ? 0.98 : 1 }}>
-              <Button className="w-full" variant="secondary" disabled={!canRequestCode || isSendingCode || isVerifying} onClick={() => void handleRequestCode()}>
-                {isSendingCode ? "Sending..." : "Send code"}
-              </Button>
-            </motion.div>
+          {error ? <p style={{ fontSize: 13, color: "var(--red)", margin: "0 0 8px" }}>{error}</p> : null}
+          {successMessage ? <p style={{ fontSize: 13, color: "var(--green)", margin: "0 0 8px" }}>{successMessage}</p> : null}
 
-            <motion.div className="flex-1" whileHover={{ scale: canVerify && !isVerifying ? 1.01 : 1 }} whileTap={{ scale: canVerify && !isVerifying ? 0.98 : 1 }}>
-              <Button className="w-full" disabled={!canVerify || isSendingCode || isVerifying} onClick={() => void handleVerify()}>
-                {isVerifying ? "Verifying..." : "Verify"}
-              </Button>
-            </motion.div>
+          <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
+            <button
+              className="btn"
+              style={{ flex: 1, opacity: !canRequestCode || isSendingCode ? 0.55 : 1 }}
+              disabled={!canRequestCode || isSendingCode || isVerifying}
+              onClick={() => void handleRequestCode()}
+            >
+              {isSendingCode ? "Sending..." : cooldown > 0 ? `Resend in ${cooldown}s` : "Send code"}
+            </button>
+            <button
+              className={`btn ${canVerify ? "btn-primary" : ""}`}
+              style={{ flex: 1, opacity: !canVerify || isVerifying ? 0.55 : 1 }}
+              disabled={!canVerify || isSendingCode || isVerifying}
+              onClick={() => void handleVerify()}
+            >
+              {isVerifying ? "Verifying..." : "Verify"}
+            </button>
           </div>
 
-          <div className="mt-3">
-            <motion.div whileHover={{ scale: isVerified && !isContinuing ? 1.01 : 1 }} whileTap={{ scale: isVerified && !isContinuing ? 0.98 : 1 }}>
-              <Button className="w-full" variant="outline" disabled={!isVerified || isSendingCode || isVerifying || isContinuing} onClick={() => void handleContinue()}>
-                {isContinuing ? "Opening..." : "Continue →"}
-              </Button>
-            </motion.div>
+          <button
+            className={`btn ${isVerified ? "btn-primary" : ""} btn-lg`}
+            style={{ width: "100%", marginTop: 12, opacity: isVerified && !isContinuing ? 1 : 0.55, cursor: isVerified ? "pointer" : "not-allowed" }}
+            disabled={!isVerified || isSendingCode || isVerifying || isContinuing}
+            onClick={() => void handleContinue()}
+          >
+            {isContinuing ? "Opening..." : "Enter Simulation"} <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+
+          <div style={{ fontSize: 11, color: "var(--ink-3)", marginTop: 14, textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+            <Lock className="h-3 w-3" /> Email codes only — no passwords stored in your browser.
           </div>
-        </motion.div>
+        </div>
       </DialogContent>
     </Dialog>
   );

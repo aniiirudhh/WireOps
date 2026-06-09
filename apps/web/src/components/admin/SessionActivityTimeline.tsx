@@ -27,15 +27,15 @@ export function SessionActivityTimeline() {
 
   if (sessions.length === 0) {
     return (
-      <div className="flex h-48 items-center justify-center rounded-xl border border-border bg-card/60 backdrop-blur-md">
-        <p className="text-sm text-muted-foreground">No session history yet.</p>
+      <div className="adm-card flex h-48 items-center justify-center">
+        <p style={{ fontSize: 13, color: "var(--ink-3)" }}>No session history yet.</p>
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border border-border bg-card/60 p-5 backdrop-blur-md">
-      <h3 className="mb-4 text-sm font-medium text-muted-foreground">Recent Sessions</h3>
+    <div className="adm-card">
+      <div className="adm-card-head"><h3>Recent Sessions</h3></div>
       <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
         {sessions.map((session) => (
           <div

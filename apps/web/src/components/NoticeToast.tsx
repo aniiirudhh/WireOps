@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { Check } from "lucide-react";
 
 interface NoticeToastProps {
   message: string;
@@ -7,7 +8,8 @@ interface NoticeToastProps {
 export const NoticeToast = memo(function NoticeToast({ message }: NoticeToastProps) {
   if (!message) return null;
   return (
-    <div className="fixed right-4 top-20 z-50 rounded-lg border border-sky-400/40 bg-popover/95 px-4 py-2 text-sm text-popover-foreground shadow-xl">
+    <div className="notice-toast" key={message}>
+      <span className="notice-ic"><Check className="h-3 w-3" /></span>
       {message}
     </div>
   );

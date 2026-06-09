@@ -11,7 +11,7 @@ interface BarPoint {
 export function ScenarioCompletionChart() {
   const completedIds = useScenarioStore((s) => s.completedScenarioIds);
 
-  const data = useMemo<readonly BarPoint[]>(() => {
+  const data = useMemo<BarPoint[]>(() => {
     const scenarioMap = new Map(SCENARIOS.map((s) => [s.id, s]));
     const categoryMap = new Map<string, number>();
 
@@ -26,17 +26,17 @@ export function ScenarioCompletionChart() {
 
   if (data.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center rounded-xl border border-border bg-card/60 backdrop-blur-md">
-        <p className="text-sm text-muted-foreground">No completed scenarios yet.</p>
+      <div className="adm-card flex h-64 items-center justify-center">
+        <p style={{ fontSize: 13, color: "var(--ink-3)" }}>No completed scenarios yet.</p>
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border border-border bg-card/60 p-5 backdrop-blur-md">
-      <h3 className="mb-4 text-sm font-medium text-muted-foreground">Completions by Category</h3>
+    <div className="adm-card">
+      <div className="adm-card-head"><h3>Completions by Category</h3></div>
       <ResponsiveContainer width="100%" height={240}>
-        <BarChart data={data as BarPoint[]}>
+        <BarChart data={data}>
           <XAxis dataKey="category" tick={{ fontSize: 11 }} stroke="#525252" />
           <YAxis allowDecimals={false} tick={{ fontSize: 11 }} stroke="#525252" />
           <Tooltip

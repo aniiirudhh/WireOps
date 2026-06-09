@@ -1,9 +1,6 @@
 import { memo } from "react";
 import type { SavedCanvasRecord } from "@wireops/core";
-import { Download, Save, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Download, RotateCcw, Save, Trash2 } from "lucide-react";
 
 interface SaveCanvasPanelProps {
   saveName: string;
@@ -25,48 +22,41 @@ export const SaveCanvasPanel = memo(function SaveCanvasPanel({
   onDelete
 }: SaveCanvasPanelProps) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Save Canvas</CardTitle>
-        <CardDescription>Persist local simulation snapshots in IndexedDB (Dexie).</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <Input value={saveName} onChange={(event) => onSaveNameChange(event.target.value)} aria-label="Canvas name" />
+    <div className="prob-block">
+      <h4><Save className="h-3 w-3" /> Save canvas</h4>
+      <input
+        className="input idle"
+        value={saveName}
+        onChange={(event) => onSaveNameChange(event.target.value)}
+        aria-label="Canvas name"
+        style={{ marginBottom: 10 }}
+      />
+      <div style={{ display: "flex", gap: 8 }}>
+        <button className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={onSave}>
+          <Save className="h-3.5 w-3.5" /> Save
+        </button>
+        <button className="btn btn-sm" style={{ flex: 1 }} onClick={onReset}>
+          <RotateCcw className="h-3.5 w-3.5" /> Reset
+        </button>
+      </div>
 
-        <div className="flex items-center gap-2">
-          <Button size="sm" onClick={onSave}>
-            <Save className="h-4 w-4" />
-            Save
-          </Button>
-          <Button size="sm" variant="secondary" onClick={onReset}>
-            <Trash2 className="h-4 w-4" />
-            Reset
-          </Button>
-        </div>
-
-        <div className="max-h-52 space-y-2 overflow-auto pr-1">
-          {savedCanvases.map((entry) => (
-            <div key={entry.id} className="rounded-md border border-border bg-card/60 p-2">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-sm font-medium">{entry.name}</p>
-                  <p className="text-xs text-muted-foreground">{new Date(entry.updatedAt).toLocaleString()}</p>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => onLoad(entry.id)}>
-                    <Download className="h-4 w-4" />
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => onDelete(entry.id)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
+      <div className="hub-list" style={{ maxHeight: 200, overflow: "auto", marginTop: 10 }}>
+        {savedCanvases.map((entry) => (
+          <div key={entry.id} className="hub-item">
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="hub-name">{entry.name}</div>
+              <div style={{ fontSize: 10, color: "var(--ink-3)" }}>{new Date(entry.updatedAt).toLocaleString()}</div>
             </div>
-          ))}
-
-          {!savedCanvases.length ? <p className="text-sm text-muted-foreground">No saved canvases yet.</p> : null}
-        </div>
-      </CardContent>
-    </Card>
+            <button className="btn btn-sm" onClick={() => onLoad(entry.id)} aria-label="Load canvas" style={{ padding: 6 }}>
+              <Download className="h-3.5 w-3.5" />
+            </button>
+            <button className="btn btn-sm" onClick={() => onDelete(entry.id)} aria-label="Delete canvas" style={{ padding: 6 }}>
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ))}
+        {!savedCanvases.length ? <p style={{ fontSize: 12, color: "var(--ink-3)" }}>No saved canvases yet.</p> : null}
+      </div>
+    </div>
   );
 });

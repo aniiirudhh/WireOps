@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthGuard } from "@/components/AuthGuard";
 import { AdminGuard } from "@/components/AdminGuard";
 import { LandingPage } from "@/pages/LandingPage";
@@ -32,6 +33,9 @@ export function AppRouter({ onGetStarted, canRedirectAuthenticated }: AppRouterP
   return (
     <AnimatePresence mode="wait">
       <motion.div key={location.pathname} {...pageTransition}>
+        {/* Per-view boundary: keyed by path so a view crash resets on navigation
+            instead of leaving the root boundary stuck on a dead screen. */}
+        <ErrorBoundary key={location.pathname}>
         <Routes location={location}>
           <Route
             path="/"
@@ -89,6 +93,7 @@ export function AppRouter({ onGetStarted, canRedirectAuthenticated }: AppRouterP
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </ErrorBoundary>
       </motion.div>
     </AnimatePresence>
   );

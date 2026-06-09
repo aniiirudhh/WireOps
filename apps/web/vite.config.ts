@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const basePath = process.env["VITE_BASE_PATH"] ?? "/";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: basePath,
   plugins: [
     react(),
@@ -28,10 +28,17 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src")
     }
   },
+  esbuild: {
+    // Strip console/debugger from production bundles; source keeps error logging.
+    drop: mode === "production" ? ["console", "debugger"] : []
+  },
   build: {
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes("/node_modules/recharts/") || id.includes("/node_modules/d3-")) {
+            return "vendor-charts";
+          }
           if (id.includes("/node_modules/react/") || id.includes("/node_modules/react-dom/")) {
             return "vendor-react";
           }
@@ -54,4 +61,4 @@ export default defineConfig({
       }
     }
   }
-});
+}));

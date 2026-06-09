@@ -5,13 +5,17 @@ import { SessionActivityTimeline } from "@/components/admin/SessionActivityTimel
 import { AuditLogPanel } from "@/components/admin/AuditLogPanel";
 import { SupabaseAnalyticsPanel } from "@/components/admin/SupabaseAnalyticsPanel";
 import { SystemLogPanel } from "@/components/admin/SystemLogPanel";
+import { BarChart3 } from "lucide-react";
 
 export function AdminAnalyticsPage() {
   return (
-    <div className="mx-auto max-w-[1200px] space-y-6 px-4 py-8 md:px-6">
-      <div>
-        <h2 className="text-xl font-semibold">Admin Analytics</h2>
-        <p className="text-sm text-muted-foreground">Overview of platform activity and learner progress.</p>
+    <div className="admin space-y-6">
+      <div className="admin-head">
+        <div>
+          <span className="admin-tag"><BarChart3 className="h-3 w-3" /> Analytics</span>
+          <h1>Admin Analytics</h1>
+          <p>Overview of platform activity and learner progress — sourced from local session data.</p>
+        </div>
       </div>
 
       <AnalyticsSummaryCards />

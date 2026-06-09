@@ -7,7 +7,7 @@ interface ChartPoint {
   readonly xp: number;
 }
 
-function buildCumulativeData(events: readonly XPEventRecord[]): readonly ChartPoint[] {
+function buildCumulativeData(events: readonly XPEventRecord[]): ChartPoint[] {
   if (events.length === 0) return [];
 
   const sorted = [...events].sort((a, b) => a.createdAt - b.createdAt);
@@ -25,7 +25,7 @@ function buildCumulativeData(events: readonly XPEventRecord[]): readonly ChartPo
 }
 
 export function XPHistoryChart() {
-  const [data, setData] = useState<readonly ChartPoint[]>([]);
+  const [data, setData] = useState<ChartPoint[]>([]);
 
   useEffect(() => {
     void devSimDb.xpEvents
@@ -37,17 +37,17 @@ export function XPHistoryChart() {
 
   if (data.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center rounded-xl border border-border bg-card/60 backdrop-blur-md">
-        <p className="text-sm text-muted-foreground">No XP data yet. Complete scenarios to see your progress.</p>
+      <div className="adm-card flex h-64 items-center justify-center">
+        <p style={{ fontSize: 13, color: "var(--ink-3)" }}>No XP data yet. Complete scenarios to see your progress.</p>
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border border-border bg-card/60 p-5 backdrop-blur-md">
-      <h3 className="mb-4 text-sm font-medium text-muted-foreground">Cumulative XP Over Time</h3>
+    <div className="adm-card">
+      <div className="adm-card-head"><h3>Cumulative XP Over Time</h3></div>
       <ResponsiveContainer width="100%" height={240}>
-        <AreaChart data={data as ChartPoint[]}>
+        <AreaChart data={data}>
           <defs>
             <linearGradient id="xpGradient" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.3} />

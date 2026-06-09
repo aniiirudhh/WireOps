@@ -29,21 +29,14 @@ export function AnalyticsSummaryCards() {
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="adm-kpis">
       {cards.map((card) => (
-        <div
-          key={card.label}
-          className="rounded-xl border border-border bg-card/60 p-5 backdrop-blur-md"
-        >
-          <div className="flex items-center gap-3">
-            <div className={`rounded-lg bg-card p-2 ${card.color}`}>
-              <card.icon className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">{card.label}</p>
-              <p className="text-2xl font-semibold">{card.value}</p>
-            </div>
+        <div key={card.label} className="adm-kpi">
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div className="adm-kpi-l">{card.label}</div>
+            <span className={card.color}><card.icon className="h-4 w-4" /></span>
           </div>
+          <div className="adm-kpi-v">{card.value}</div>
         </div>
       ))}
     </div>
