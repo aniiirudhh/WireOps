@@ -37,8 +37,18 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes("/node_modules/recharts/") || id.includes("/node_modules/d3-")) {
+          if (id.includes("/node_modules/recharts/")) {
             return "vendor-charts";
+          }
+          if (
+            id.includes("/node_modules/clsx/") ||
+            id.includes("/node_modules/tailwind-merge/") ||
+            id.includes("/node_modules/class-variance-authority/")
+          ) {
+            return "vendor-utils";
+          }
+          if (id.includes("/node_modules/@xyflow/") || id.includes("/node_modules/d3-")) {
+            return "vendor-flow";
           }
           if (id.includes("/node_modules/react/") || id.includes("/node_modules/react-dom/")) {
             return "vendor-react";

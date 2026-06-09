@@ -6,11 +6,14 @@ import { AuthGuard } from "@/components/AuthGuard";
 import { AdminGuard } from "@/components/AdminGuard";
 import { LandingPage } from "@/pages/LandingPage";
 import { ScenarioPickerPage } from "@/pages/ScenarioPickerPage";
-import { CanvasView } from "@/pages/CanvasView";
 import { ChallengeView } from "@/pages/ChallengeView";
 
 const AdminAnalyticsPage = lazy(() =>
   import("@/pages/AdminAnalyticsPage").then((m) => ({ default: m.AdminAnalyticsPage }))
+);
+// Lazy: pulls in @xyflow + d3 (~72 KB gz) — keep out of the initial bundle.
+const CanvasView = lazy(() =>
+  import("@/pages/CanvasView").then((m) => ({ default: m.CanvasView }))
 );
 
 const pageTransition = {
@@ -51,7 +54,9 @@ export function AppRouter({ onGetStarted, canRedirectAuthenticated }: AppRouterP
             path="/canvas/:id"
             element={
               <AuthGuard>
-                <CanvasView />
+                <Suspense fallback={<div className="flex h-[60vh] items-center justify-center text-muted-foreground">Loading canvas...</div>}>
+                  <CanvasView />
+                </Suspense>
               </AuthGuard>
             }
           />

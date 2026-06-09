@@ -1,7 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+
+const TrainingChart = lazy(() =>
+  import("./ConfigPanelCharts").then((module) => ({ default: module.TrainingChart }))
+);
+const ConfusionChart = lazy(() =>
+  import("./ConfigPanelCharts").then((module) => ({ default: module.ConfusionChart }))
+);
+
+function ChartFallback() {
+  return <div className="h-full w-full animate-pulse rounded-md bg-background/40" />;
+}
 import { nodeConfigSchema } from "../schemas/simulationSchemas";
 import type { InfraNode } from "../types/simulation";
 import {
@@ -284,16 +294,9 @@ export function ConfigPanel({ open, node, onClose, onApply }: ConfigPanelProps) 
                     )}
                   </div>
                   <div className="mt-5 h-40 rounded-lg border border-border bg-background/70 p-2">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={trainingSeries}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                        <XAxis dataKey="epoch" stroke="#94a3b8" />
-                        <YAxis stroke="#94a3b8" domain={[0, 1]} />
-                        <Tooltip />
-                    <Line type="monotone" dataKey="accuracy" stroke="#e879f9" strokeWidth={2} dot={false} />
-                    <Line type="monotone" dataKey="f1" stroke="#38bdf8" strokeWidth={2} dot={false} />
-                  </LineChart>
-                </ResponsiveContainer>
+                    <Suspense fallback={<ChartFallback />}>
+                      <TrainingChart data={trainingSeries} accuracyColor="#e879f9" f1Color="#38bdf8" />
+                    </Suspense>
               </div>
               {trainingMetrics ? (
                 <div className="mt-4 grid grid-cols-3 gap-3 text-center text-xs text-muted-foreground">
@@ -357,27 +360,14 @@ export function ConfigPanel({ open, node, onClose, onApply }: ConfigPanelProps) 
                   </label>
                   <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
                     <div className="h-40 rounded-lg border border-border bg-background/70 p-2">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={trainingSeries}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                          <XAxis dataKey="epoch" stroke="#94a3b8" />
-                          <YAxis stroke="#94a3b8" domain={[0, 1]} />
-                          <Tooltip />
-                          <Line type="monotone" dataKey="accuracy" stroke="#34d399" strokeWidth={2} dot={false} />
-                          <Line type="monotone" dataKey="f1" stroke="#60a5fa" strokeWidth={2} dot={false} />
-                        </LineChart>
-                      </ResponsiveContainer>
+                      <Suspense fallback={<ChartFallback />}>
+                        <TrainingChart data={trainingSeries} accuracyColor="#34d399" f1Color="#60a5fa" />
+                      </Suspense>
                     </div>
                     <div className="h-40 rounded-lg border border-border bg-background/70 p-2">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={confusionSeries}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                          <XAxis dataKey="name" stroke="#94a3b8" />
-                          <YAxis stroke="#94a3b8" />
-                          <Tooltip />
-                          <Bar dataKey="value" fill="#34d399" radius={[6, 6, 0, 0]} />
-                        </BarChart>
-                      </ResponsiveContainer>
+                      <Suspense fallback={<ChartFallback />}>
+                        <ConfusionChart data={confusionSeries} />
+                      </Suspense>
                     </div>
                   </div>
                 </div>

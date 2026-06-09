@@ -9,7 +9,7 @@
 | Phase | PRD § | Status |
 |---|---|---|
 | 0 — Foundation Hardening | §6 | IN PROGRESS |
-| 1 — Core Loop Excellence | §7 | not started |
+| 1 — Core Loop Excellence | §7 | IN PROGRESS |
 | 2 — Accounts & Progress | §8 | not started |
 | 3 — Engagement & Retention | §9 | not started |
 | 4 — Monetization | §10 | not started |
@@ -75,6 +75,39 @@ Attack order per recommendation: 0.x numbers below = PRD epic numbers.
 - [ ] Staging env with own D1 + secrets; deploy flow documented
 - [ ] `migrations/` is single source of schema truth
 - [ ] Zero unflagged legacy scenarios in catalog
+
+## Phase 1 — Core Loop Excellence (PRD §7)
+
+### 1.1 First-run experience
+- [ ] Guided first scenario with coach marks (extends canvas-demo auto-load)
+- [ ] Landing "Try it now" → straight into guided scenario
+- [ ] Activation funnel instrumented (land → start → validate)
+
+### 1.2 Scenario player polish
+- [ ] **Fix reload-bounce bug:** AuthGuard redirects before auth store rehydrates
+      (found in 0.2 E2E) — wait for hydration before redirecting
+- [ ] Demonstration must be opened/skipped before first Validate (XP rules unchanged)
+- [ ] Targeted hint after 2 failed validations (tie to failing criterion)
+- [ ] Debrief "review what you built" snapshot
+
+### 1.3 Content migration & velocity
+- [ ] Burn down LEGACY_ALLOWLIST (35 scenarios) — migrate or retire each
+- [ ] `pnpm new:scenario` blueprint-compliant scaffold generator
+- [ ] Modality mix per domain per blueprint (~3 canvas / 2 slider / 2 dnd / 1 quiz)
+
+### 1.4 Accessibility & responsive
+- [ ] WCAG 2.1 AA pass on player + picker (keyboard slider/dnd/quiz, focus mgmt, contrast)
+- [ ] <768px defined behavior (canvas read-only notice formalized)
+
+### 1.5 PWA completion
+- [ ] Service worker: precache app shell, stale-while-revalidate, update toast
+- [ ] Offline reload works for free content
+
+### Phase 1 exit gate (PRD §7 acceptance)
+- [ ] New-visitor E2E: land → guided → validate → XP, no account, <3 min
+- [ ] 100% picker-visible scenarios blueprint-compliant (allowlist empty)
+- [ ] Keyboard-only completion for slider/dnd/quiz
+- [ ] Offline reload works for free content
 
 ## Guardrails (CLAUDE.md non-negotiables, as amended by PRD §13.1)
 
