@@ -90,6 +90,13 @@ Attack order per recommendation: 0.x numbers below = PRD epic numbers.
 
 **Phase 0: COMPLETE** (two [~] items are owner/dashboard actions, documented)
 
+### ⚠️ OWNER ACTION REQUIRED (blocks nothing, but do soon)
+1. **Cloudflare 5xx alerting** — dashboard → Notifications → create alert on Pages
+   Functions error rate for the `wireops` project (see `docs/runbooks/deploy.md`).
+2. **`CLOUDFLARE_API_TOKEN` GitHub secret** — required only if CI auto-deploys are
+   wanted (staging previews per PR + prod deploy from main). Until set, deploys
+   stay manual via `pnpm deploy:cloudflare`.
+
 ## Phase 1 — Core Loop Excellence (PRD §7)
 
 ### 1.1 First-run experience
