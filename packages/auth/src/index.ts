@@ -204,3 +204,22 @@ export function overrideAuthAdapter(adapter: AuthAdapter) {
 export function getAuthAdapter() {
   return activeAdapter;
 }
+
+export {
+  capGuestImportEvents,
+  createD1SyncAdapter,
+  deriveEventId,
+  hasAttemptedGuestImport,
+  importGuestXpOnce,
+  selectEventsToAdd,
+  selectEventsToPush,
+  toSyncEvent
+} from "./d1Sync";
+export type {
+  D1CompatibleSyncAdapter,
+  D1SyncDeps,
+  LocalXpEvent,
+  ServerSyncState,
+  SyncProgressRow,
+  SyncXpEvent
+} from "./d1Sync";

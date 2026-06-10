@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuthStore } from "@wireops/core";
 import { useProgressStore } from "@wireops/core";
 import { useSessionStore } from "@wireops/core";
+import { startProgressSyncWiring } from "../lib/progressSync";
 
 export function useAppSetup() {
   const [isReady, setIsReady] = useState(false);
@@ -20,6 +21,10 @@ export function useAppSetup() {
       if (authenticated) {
         await loadSession(currentUsername);
       }
+      // After the session is known, attach the D1 sync adapter for real
+      // (non-guest, backend-backed) sessions and keep it in sync with future
+      // login/logout transitions. Never blocks readiness.
+      startProgressSyncWiring();
       setIsReady(true);
     });
   }, [initializeSession, loadSession]);
