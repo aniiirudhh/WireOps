@@ -26,7 +26,6 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.98.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.60.0",

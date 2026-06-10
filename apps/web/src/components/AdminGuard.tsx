@@ -7,7 +7,7 @@ interface AdminGuardProps {
 }
 
 // NOTE: This guard relies on client-side Zustand state (UI gating only).
-// It does NOT provide server-side security. Phase 2 will add Supabase RLS
+// It does NOT provide server-side security. Phase 2 will add D1-backed
 // policies so that cross-user data queries require a verified admin role.
 export function AdminGuard({ children }: AdminGuardProps) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);

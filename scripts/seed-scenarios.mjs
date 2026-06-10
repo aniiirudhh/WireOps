@@ -10,4 +10,4 @@ console.log(`Found ${categoryFiles.length} category files in packages/scenarios/
 for (const file of categoryFiles) {
   console.log(`- ${file}`);
 }
-console.log("Future direction: replace this stub with Supabase/Firebase or content-source seeding.");
+console.log("Future direction: replace this stub with D1 or content-source seeding.");

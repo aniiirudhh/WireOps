@@ -91,4 +91,3 @@ export {
 
 export * from "./utils/nodePerformance";
 
-export { getSupabaseClient, createSupabaseSyncAdapter } from "@wireops/auth";

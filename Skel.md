@@ -70,7 +70,7 @@ Visual constraints:
 
 - `packages/core`: canvas, nodes, stores, schemas, shared simulation primitives, sync adapter interface
 - `packages/scenarios`: scenario definitions, categories, scenario exports
-- `packages/auth`: auth boundary with Supabase-backed sessions, local fallback, Supabase sync adapter
+- `packages/auth`: auth boundary with Cloudflare D1 email-code sessions and local fallback
 
 ### Deployment
 
@@ -97,10 +97,10 @@ Visual constraints:
 - XP and saved canvases use Dexie (local source of truth)
 - **sessions tracked in Dexie** via `useSessionStore` (`packages/core`): `sessions` table stores `{ username, sessionId, isNew, createdAt, lastActive }`; `sessionId` displayed in the player panel as `Session #abc12345`
 - new vs returning user detected by querying the `sessions` table on login; `isNewUser` flag drives the demo scenario auto-load
-- optional Supabase sync for XP events and saved canvases (best-effort, fire-and-forget)
+- optional remote sync for XP events and saved canvases via the `SyncAdapter` interface (D1 adapter planned, Phase 2.2)
 - live multi-tab highlight uses BroadcastChannel
 - shareable scenes use URL encoding
-- without Supabase env vars, `noopSyncAdapter` is used — zero behavior change from the static-site baseline
+- `noopSyncAdapter` is the default — zero behavior change from the static-site baseline
 
 ### Supported Simulation Areas
 
@@ -147,20 +147,18 @@ Validation engine baseline:
 
 ## Auth And Sync Direction
 
-The app does not use real DB auth yet, by design. Data sync to Supabase is now wired code-side but requires Supabase project setup to activate.
+Auth is backed by the Cloudflare D1 email-code flow with a local fallback. Remote data sync awaits the D1 sync adapter (Phase 2.2).
 
 Current rule:
 
 - UI and flow work with local fake auth now
 - integration boundary lives in `packages/auth`
-- future Supabase or Firebase should plug in behind the auth adapter, not force app-wide rewrites
+- future backends should plug in behind the auth adapter, not force app-wide rewrites
 - `packages/auth` now has two valid modes:
-  - Supabase-backed session persistence when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are configured
-  - local fallback session persistence in `localStorage` when Supabase is intentionally not configured
-- `packages/auth` also exports `createSupabaseSyncAdapter` and `getSupabaseClient` for data sync
-- `packages/core` defines a `SyncAdapter` interface with `noopSyncAdapter` as the default; `configureSyncAdapter()` activates Supabase sync at runtime
-- Supabase schema lives in `supabase/migrations/` (tables: `users`, `sessions`, `xp_events`, `saved_canvases`; RLS is permissive pending proper Supabase Auth adoption)
-- Dexie remains the local source of truth; Supabase sync is best-effort with fire-and-forget writes and last-write-wins merge on hydrate
+  - D1-backed email-code session persistence via Pages Functions (`/api/auth/*`)
+  - local fallback session persistence in `localStorage` when the backend is unavailable
+- `packages/core` defines a `SyncAdapter` interface with `noopSyncAdapter` as the default; `configureSyncAdapter()` will activate D1 sync once the Phase 2.2 adapter lands
+- Dexie remains the local source of truth; remote sync is best-effort with fire-and-forget writes and last-write-wins merge on hydrate
 - All sync errors are caught and logged silently — never surfaced as UI errors
 
 When adding real auth later:
@@ -179,10 +177,9 @@ When adding real auth later:
 ## Planned Near-Future Expansion
 
 These are already aligned with the project direction:
-- **Admin Analytics Page (Admin role only):** Progress trackers across all users, global leaderboard, session analytics, XP distribution charts — visible only when `role === "Admin"`. Data sourced from Supabase `sessions`, `xp_events`, and `users` tables. Protected by a route guard checking `useAuthStore.getState().role === "Admin"`.
+- **Admin Analytics Page (Admin role only):** Progress trackers across all users, global leaderboard, session analytics, XP distribution charts — visible only when `role === "Admin"`. Data sourced from local Dexie tables. Protected by a route guard checking `useAuthStore.getState().role === "Admin"`.
 - script-driven helpers (`scripts/seed-scenarios.mjs`, `scripts/validate-scenarios.mjs`, `scripts/deploy-web.sh`)
-- Supabase project setup to activate the already-wired sync adapter (apply `supabase/migrations/*.sql`, configure env vars)
-- tighten RLS policies in `supabase/migrations/002_rls_policies.sql` when proper Supabase Auth (JWT-based) is adopted
+- D1 sync adapter implementation against the `SyncAdapter` interface (Phase 2.2)
 - shared UI package in `packages/ui` when component reuse justifies it
 - optional backend or Next.js/Electron shells later without breaking the current package model
 
@@ -259,7 +256,7 @@ pnpm deploy:demo
 
 ## Project Structure & Module Organization
 
-`WireOps` is a pnpm workspace/Turborepo monorepo. Main app code lives in `apps/web`; `apps/storybook` is the component sandbox and should not be treated as the primary product. Shared logic lives in `packages/core` (canvas, stores, hooks, schemas, sync adapter interface), `packages/scenarios` (scenario catalogs and categories), and `packages/auth` (Supabase-ready auth boundary with local fallback sessions and Supabase sync adapter). Supabase migration files live in `supabase/migrations/`. Utility scripts live in `scripts/`. Treat `PROJECT_CONTEXT.md` as product memory before making structural or UX changes.
+`WireOps` is a pnpm workspace/Turborepo monorepo. Main app code lives in `apps/web`; `apps/storybook` is the component sandbox and should not be treated as the primary product. Shared logic lives in `packages/core` (canvas, stores, hooks, schemas, sync adapter interface), `packages/scenarios` (scenario catalogs and categories), and `packages/auth` (D1 email-code auth boundary with local fallback sessions). Utility scripts live in `scripts/`. Treat `PROJECT_CONTEXT.md` as product memory before making structural or UX changes.
 
 `apps/web/src/App.tsx` is the orchestrator. UI is decomposed into focused components in `apps/web/src/components/`:
 
@@ -273,7 +270,7 @@ The app uses a 3-view state machine: `"landing" | "scenarioPicker" | "canvas"` c
 
 **Key stores (all in `packages/core/src/stores/`):**
 - `useAuthStore` — login, logout, role, `initializeSession`
-- `useProgressStore` — XP ledger (Dexie + optional Supabase sync), saved canvases, `addXP`, `awardScenarioXP`
+- `useProgressStore` — XP ledger (Dexie + optional remote sync via `SyncAdapter`), saved canvases, `addXP`, `awardScenarioXP`
 - `useScenarioStore` — scenario catalog, objective resolution, validation engine (`commit: false` = preview, `commit: true` = XP award)
 - `useSessionStore` — `sessionId` (UUID), `isNewUser`, `createSession`/`loadSession`/`clearSession`; backed by Dexie `sessions` table
 
@@ -306,7 +303,7 @@ When adding tests later, place them beside the feature or under `src/__tests__` 
 
 ## Commit & Pull Request Guidelines
 
-Git history is not available in this workspace snapshot, so use clear imperative commit messages such as `fix scenario persistence` or `add supabase session fallback`. Keep commits scoped to one concern. PRs should include a short summary, affected packages/apps, validation steps run, and screenshots or screen recordings for UI changes.
+Git history is not available in this workspace snapshot, so use clear imperative commit messages such as `fix scenario persistence` or `add session fallback`. Keep commits scoped to one concern. PRs should include a short summary, affected packages/apps, validation steps run, and screenshots or screen recordings for UI changes.
 
 ## Scenario Rules For Agents
 
@@ -318,7 +315,7 @@ Git history is not available in this workspace snapshot, so use clear imperative
 
 ## Security & Configuration Tips
 
-Keep secrets out of source control. Supabase uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; Cloudflare deploys use Wrangler auth. Prefer static-site-safe changes and preserve the current design guardrails captured in `PROJECT_CONTEXT.md`.
+Keep secrets out of source control. Cloudflare deploys use Wrangler auth. Prefer static-site-safe changes and preserve the current design guardrails captured in `PROJECT_CONTEXT.md`.
 
 ---
 
@@ -331,8 +328,7 @@ Keep secrets out of source control. Supabase uses `VITE_SUPABASE_URL` and `VITE_
 
 ## Short-Term Action Items
 
-1. Set up a Supabase project, apply `supabase/migrations/001_initial_schema.sql` and `002_rls_policies.sql`, and configure `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` to activate sync.
-2. Tighten RLS policies once proper Supabase Auth (JWT-based) replaces the current anon-key-gated approach.
+1. Implement the D1 sync adapter against the `SyncAdapter` interface (Phase 2.2).
 3. Maintain the visual/UX guardrails (dark glassmorphism, hero energy, node-focused metrics) while layering in any remaining auth/session scaffolding.
 4. Keep the Cloudflare Pages URL (`https://wireops-demo.pages.dev`) accessible from any device, including phones—just open that public URL and the latest build will load.
 

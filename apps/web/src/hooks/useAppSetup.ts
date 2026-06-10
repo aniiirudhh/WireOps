@@ -1,10 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  configureSyncAdapter,
-  createSupabaseSyncAdapter,
-  getSupabaseClient,
-  useAuthStore
-} from "@wireops/core";
+import { useAuthStore } from "@wireops/core";
 import { useProgressStore } from "@wireops/core";
 import { useSessionStore } from "@wireops/core";
 
@@ -24,10 +19,6 @@ export function useAppSetup() {
       const currentUsername = useAuthStore.getState().username;
       if (authenticated) {
         await loadSession(currentUsername);
-      }
-      const client = getSupabaseClient();
-      if (client && currentUsername) {
-        configureSyncAdapter(createSupabaseSyncAdapter(client), currentUsername);
       }
       setIsReady(true);
     });

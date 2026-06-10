@@ -36,7 +36,7 @@ Deployment model: Cloudflare Pages static site + optional Pages Functions backen
 - Challenge payloads (`SliderChallengePayload`, `DnDChallengePayload`) never reach persisted state; use type guards when accessing `scene`.
 - `canvas-demo` scenario (in `demo.ts`) is hidden from ScenarioPicker but auto-loads for new users — never remove it.
 - Persisted scenario-store data must NOT restore old completion states; recompute from active scene.
-- Auth/sync: use `packages/auth` boundary + `SyncAdapter` interface. Prefer `noopSyncAdapter` when Supabase vars missing. Dexie is local source of truth.
+- Auth/sync: use `packages/auth` boundary + `SyncAdapter` interface. Cloudflare D1 is the only backend; `noopSyncAdapter` is the default until the D1 sync adapter lands in Phase 2.2. Dexie is local source of truth.
 - `import "@wireops/scenarios"` in `apps/web/src/main.tsx` is CRITICAL — it triggers `registerScenarios()` at startup. Never remove it or make it lazy/conditional or all scenarios silently disappear. Bundler-protected via `sideEffects: true` in package.json; runtime-guarded via error in `getScenarioDefinition()` if catalog is empty.
 
 ## Architecture

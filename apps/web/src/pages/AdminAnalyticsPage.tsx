@@ -3,7 +3,6 @@ import { XPHistoryChart } from "@/components/admin/XPHistoryChart";
 import { ScenarioCompletionChart } from "@/components/admin/ScenarioCompletionChart";
 import { SessionActivityTimeline } from "@/components/admin/SessionActivityTimeline";
 import { AuditLogPanel } from "@/components/admin/AuditLogPanel";
-import { SupabaseAnalyticsPanel } from "@/components/admin/SupabaseAnalyticsPanel";
 import { SystemLogPanel } from "@/components/admin/SystemLogPanel";
 import { BarChart3 } from "lucide-react";
 
@@ -31,7 +30,6 @@ export function AdminAnalyticsPage() {
 
       <SystemLogPanel />
 
-      <SupabaseAnalyticsPanel />
     </div>
   );
 }

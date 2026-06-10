@@ -12,9 +12,8 @@
 
 Goal: Turn first-time visitors into returning users.
 
-### 4. Enable Supabase in Production (ops, ~1 hr)
-- Set up a production Supabase project
-- Add env vars to Cloudflare Pages: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+### 4. Enable D1 Sync in Production (ops)
+- D1 sync adapter lands in Phase 2.2 (Cloudflare D1 is the only backend)
 - Already fully wired in `packages/auth` — just needs env vars to activate
 - Unlocks: persistent accounts, cross-device XP, public leaderboard, profile URLs
 
@@ -23,19 +22,19 @@ Goal: Turn first-time visitors into returning users.
 - Top engineers by XP this week / all-time
 - Per-scenario leaderboard: "Top 10 fastest validations for kubernetes-horizontal-scaling"
 - No auth required to view; auth required to appear on it
-- Data source: Supabase `xp_events` table (already synced by `pushXPEvent`)
+- Data source: D1 `xp_events` table (once the Phase 2.2 D1 sync adapter lands)
 - Add route to `AppRouter.tsx`, new `LeaderboardPage.tsx`
 
 ### 6. Public Profile Page (~3-4 hrs)
 - Route: `/u/:username`
 - Shows: level badge, total XP, completed scenarios with dates
 - Linkable from LinkedIn/resume
-- Data already in Dexie/Supabase — needs a public read route in Supabase (RLS policy)
+- Data already in Dexie — needs a public read route via Pages Functions + D1
 - New `ProfilePage.tsx` + route in `AppRouter.tsx`
 
 ### 7. Email Capture / Account Prompt (~1-2 hrs)
 - Trigger: after `CompletionCardModal` closes (first scenario completion)
-- If user is a guest (no Supabase session): show nudge to create account
+- If user is a guest (no account session): show nudge to create account
 - "Save your progress across devices" — opens `AuthChoiceModal`
 - Prevents losing users who complete a scenario but don't sign up
 
@@ -67,7 +66,7 @@ Goal: Organic discovery + team/revenue surface. Only build after Phase 1+2 are s
 ## Critical Files (for Phase 2 implementation)
 
 ```
-packages/auth/                          # Supabase adapter, SyncAdapter interface
+packages/auth/                          # auth boundary; SyncAdapter interface lives in core
 packages/core/src/lib/syncAdapter.ts    # getActiveSyncAdapter(), noopSyncAdapter
 apps/web/src/AppRouter.tsx              # add /leaderboard, /u/:username routes
 apps/web/src/pages/                     # add LeaderboardPage.tsx, ProfilePage.tsx

@@ -204,9 +204,3 @@ export function overrideAuthAdapter(adapter: AuthAdapter) {
 export function getAuthAdapter() {
   return activeAdapter;
 }
-
-export function getSupabaseClient(): any | null {
-  return null;
-}
-
-export { createSupabaseSyncAdapter } from "./syncAdapter";

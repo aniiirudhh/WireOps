@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
-  configureSyncAdapter,
-  createSupabaseSyncAdapter,
   devSimDb,
-  getSupabaseClient,
   resolveLevelByXp,
   useAuthStore,
   useAuditStore,
@@ -97,11 +94,6 @@ export default function App() {
       await loadSession(username);
     } else {
       await createSession(username);
-    }
-
-    const client = getSupabaseClient();
-    if (client) {
-      configureSyncAdapter(createSupabaseSyncAdapter(client), username);
     }
   }, [createSession, loadSession]);
 
