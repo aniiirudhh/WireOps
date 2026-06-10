@@ -5,6 +5,7 @@ import {
   InteractiveCanvas,
   XP_LEVELS,
   isScenarioId,
+  pickTargetedHint,
   sanitizeScenePayload,
   useAuditStore,
   useProgressStore,
@@ -35,7 +36,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useChallengeState } from "@/hooks/useChallengeState";
 import { useValidation } from "@/hooks/useValidation";
+import { usePlayerSession } from "@/hooks/usePlayerSession";
 import { useScenarioNavigation } from "@/hooks/useScenarioNavigation";
+import { buildReviewLines } from "@/lib/reviewSnapshot";
 import { encodeScene, decodeScene } from "@/lib/sceneShare";
 import { getSceneSignals } from "@/lib/sceneSignals";
 
@@ -108,8 +111,22 @@ export function CanvasView() {
     initForScenario
   } = useChallengeState();
 
+  const activeScenarioCard = useMemo(
+    () => SCENARIOS.find((s) => s.id === activeScenarioId),
+    [activeScenarioId]
+  );
+
+  const {
+    showTargetedHint,
+    gateNudgeVisible,
+    acknowledgeDemo,
+    recordOutcome,
+    checkDemoGate
+  } = usePlayerSession(activeScenarioId, Boolean(activeScenarioCard?.demonstration));
+
   const { validationNotice, lastValidation, handleValidateScenario } = useValidation({
     activeScenarioId,
+    onValidationOutcome: recordOutcome,
     currentScene,
     currentChallengeValues,
     currentDnDPlacements,
@@ -281,8 +298,35 @@ export function CanvasView() {
     ];
   }, [activeScenario, sceneSignals]);
 
-  const activeScenarioCard = SCENARIOS.find((s) => s.id === activeScenarioId);
   const modality = activeScenarioCard?.modality ?? "canvas";
+
+  const guardedValidate = useCallback(() => {
+    if (!checkDemoGate()) return;
+    handleValidateScenario();
+  }, [checkDemoGate, handleValidateScenario]);
+
+  const skipDemoAndValidate = useCallback(() => {
+    acknowledgeDemo();
+    handleValidateScenario();
+  }, [acknowledgeDemo, handleValidateScenario]);
+
+  const targetedHint = useMemo(() => {
+    if (!showTargetedHint || !activeScenario) return null;
+    const picked = pickTargetedHint(activeScenario.objectives, activeScenario.hints);
+    if (!picked) return null;
+    return picked.hint ?? `Focus on this objective: ${picked.objectiveLabel}`;
+  }, [showTargetedHint, activeScenario]);
+
+  const reviewLines = debriefState.open
+    ? buildReviewLines({
+        scenario: activeScenarioCard,
+        modality,
+        scene: currentScene,
+        sliderValues: currentChallengeValues,
+        placements: currentDnDPlacements,
+        quizAnswers: currentQuizAnswers
+      })
+    : [];
 
   // Suppress unused variable warning — xpBarMetrics is computed for potential header usage
   void xpBarMetrics;
@@ -316,9 +360,11 @@ export function CanvasView() {
             lastValidation={lastValidation}
             successCards={successCards}
             validationNotice={validationNotice}
-            onValidate={handleValidateScenario}
+            onValidate={guardedValidate}
             modality={modality}
             objectiveFeedback={isScenarioId(activeScenarioId) ? getObjectiveFeedback(activeScenarioId) : {}}
+            gateNudge={gateNudgeVisible ? { onSkip: skipDemoAndValidate } : null}
+            targetedHint={targetedHint}
           />
 
           <SaveCanvasPanel
@@ -362,6 +408,7 @@ export function CanvasView() {
               activation={activeScenarioCard.activation}
               demonstration={activeScenarioCard.demonstration}
               defaultExpanded={true}
+              onDemonstrationViewed={acknowledgeDemo}
             />
           )}
 
@@ -374,6 +421,7 @@ export function CanvasView() {
               level={level}
               username={username}
               shareUrl={debriefState.shareUrl}
+              reviewLines={reviewLines}
               onNextScenario={
                 activeScenarioCard?.integration?.connects_to?.length
                   ? () => {

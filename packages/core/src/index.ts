@@ -23,6 +23,16 @@ export { useAuditStore } from "./stores/useAuditStore";
 
 export { devSimDb, type XPEventRecord, type SessionRecord, type AuditLogRecord, type AuditAction, type SystemLogEntry, type LogLevel } from "./lib/db";
 export { logger } from "./lib/logger";
+export {
+  acknowledgeDemonstration,
+  initialPlayerSessionState,
+  isDemoGateActive,
+  pickTargetedHint,
+  recordValidationOutcome,
+  shouldShowTargetedHint,
+  type PlayerSessionState,
+  type TargetedHint
+} from "./lib/playerSession";
 
 export {
   configureSyncAdapter,

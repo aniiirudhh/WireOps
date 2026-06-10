@@ -1,13 +1,16 @@
-import { memo, useCallback } from "react";
+import { memo, useCallback, useState } from "react";
 import { motion } from "framer-motion";
 import {
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   Share2,
   Building2,
   Scale,
   ArrowRight,
   BookOpen,
+  Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ScenarioIntegration } from "@wireops/scenarios";
@@ -22,6 +25,8 @@ interface DebriefPanelProps {
   shareUrl: string;
   onNextScenario?: (() => void) | undefined;
   onBackToPicker: () => void;
+  /** Compact summary lines of what the user built/answered, shown collapsibly. */
+  reviewLines?: string[] | undefined;
 }
 
 function buildShareText(scenarioTitle: string, xpEarned: number, level: string): string {
@@ -38,8 +43,10 @@ export const DebriefPanel = memo(function DebriefPanel({
   shareUrl,
   onNextScenario,
   onBackToPicker,
+  reviewLines,
 }: DebriefPanelProps) {
   const shareText = buildShareText(scenarioTitle, xpEarned, level);
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   const handleShareLinkedIn = useCallback(() => {
     const url = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}&summary=${encodeURIComponent(shareText)}`;
@@ -138,6 +145,39 @@ export const DebriefPanel = memo(function DebriefPanel({
           </div>
         )}
       </div>
+
+      {/* Review what you built */}
+      {reviewLines && reviewLines.length > 0 && (
+        <div className="mb-5 rounded-lg border border-border bg-background/60">
+          <button
+            type="button"
+            aria-expanded={reviewOpen}
+            onClick={() => setReviewOpen((v) => !v)}
+            className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="flex items-center gap-1.5">
+              <Layers className="h-3.5 w-3.5 text-fuchsia-400" aria-hidden="true" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Review what you built
+              </span>
+            </span>
+            {reviewOpen ? (
+              <ChevronUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            )}
+          </button>
+          {reviewOpen && (
+            <ul className="space-y-1 border-t border-border px-3 py-2.5">
+              {reviewLines.map((line, i) => (
+                <li key={i} className="text-sm text-foreground/80">
+                  {line}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {/* Share */}
       <div className="mb-4 space-y-2">

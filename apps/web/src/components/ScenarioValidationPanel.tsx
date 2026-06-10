@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { motion } from "framer-motion";
 import type { ScenarioDefinition, ScenarioValidationResult } from "@wireops/core";
-import { AlertTriangle, CheckCircle2, Lightbulb, ShieldCheck } from "lucide-react";
+import { AlertTriangle, BookOpen, CheckCircle2, Lightbulb, ShieldCheck } from "lucide-react";
 
 interface SuccessCard {
   label: string;
@@ -17,6 +17,10 @@ interface ScenarioValidationPanelProps {
   onValidate: () => void;
   modality?: string;
   objectiveFeedback?: Record<string, string>;
+  /** Shown when the demonstration gate blocks the first Validate click. */
+  gateNudge?: { onSkip: () => void } | null;
+  /** Targeted hint surfaced after repeated failed validations. */
+  targetedHint?: string | null;
 }
 
 export const ScenarioValidationPanel = memo(function ScenarioValidationPanel({
@@ -26,7 +30,9 @@ export const ScenarioValidationPanel = memo(function ScenarioValidationPanel({
   validationNotice,
   onValidate,
   modality,
-  objectiveFeedback
+  objectiveFeedback,
+  gateNudge = null,
+  targetedHint = null
 }: ScenarioValidationPanelProps) {
   if (!activeScenario) {
     return (
@@ -130,6 +136,36 @@ export const ScenarioValidationPanel = memo(function ScenarioValidationPanel({
       <button className="btn btn-primary btn-sm" style={{ width: "100%" }} onClick={onValidate}>
         <ShieldCheck className="h-3.5 w-3.5" /> Validate scenario
       </button>
+
+      {gateNudge && (
+        <div
+          role="status"
+          style={{ borderRadius: 10, border: "1px solid rgba(79,195,224,0.3)", background: "rgba(79,195,224,0.08)", padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}
+        >
+          <p style={{ display: "flex", gap: 6, alignItems: "flex-start", fontSize: 12, color: "var(--cyan)", margin: 0 }}>
+            <BookOpen className="h-3.5 w-3.5" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+            Open the Reference example in the briefing first — it shows a worked solution for this scenario.
+          </p>
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ alignSelf: "flex-start" }}
+            onClick={gateNudge.onSkip}
+          >
+            Skip and validate
+          </button>
+        </div>
+      )}
+
+      {targetedHint && (
+        <div
+          role="status"
+          style={{ borderRadius: 10, border: "1px solid rgba(232,153,94,0.3)", background: "rgba(232,153,94,0.08)", padding: "10px 12px", display: "flex", gap: 6, alignItems: "flex-start" }}
+        >
+          <Lightbulb className="h-3.5 w-3.5" style={{ flexShrink: 0, marginTop: 2, color: "var(--orange)" }} aria-hidden="true" />
+          <p style={{ fontSize: 12, color: "var(--orange)", margin: 0 }}>{targetedHint}</p>
+        </div>
+      )}
       <p style={{ fontSize: 11, color: "var(--ink-3)", margin: 0 }}>
         Validate commits the metrics once all goalposts are green.
       </p>

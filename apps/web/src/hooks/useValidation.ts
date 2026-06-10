@@ -28,6 +28,8 @@ interface ValidationStateInput {
   successNotice?: string;
   duplicateNotice?: string;
   onValidationSuccess?: (payload: ValidationSuccessPayload) => void;
+  /** Called after every committed validation with the pass/fail outcome. */
+  onValidationOutcome?: (isValid: boolean) => void;
 }
 
 function buildValidationPayload(
@@ -78,7 +80,8 @@ export function useValidation({
   invalidNotice = "Scenario is not yet meeting all criteria.",
   successNotice = "Scenario validated and XP awarded.",
   duplicateNotice = "Scenario already validated this session.",
-  onValidationSuccess
+  onValidationSuccess,
+  onValidationOutcome
 }: ValidationStateInput) {
   const validateScenario = useScenarioStore((state) => state.validateScenario);
   const setActiveScenario = useScenarioStore((state) => state.setActiveScenario);
@@ -139,6 +142,8 @@ export function useValidation({
       commit: true
     });
 
+    onValidationOutcome?.(result.isValid);
+
     setValidationNotice(
       result.feedback[0] ??
         (result.isValid
@@ -170,7 +175,7 @@ export function useValidation({
   }, [
     activeScenarioId, auditRecord, awardScenarioXP, currentScene, currentChallengeValues,
     currentDnDPlacements, currentQuizAnswers, duplicateNotice, invalidNotice,
-    lastAwardedScenarioId, onValidationSuccess, scenarioCatalog, showNotice,
+    lastAwardedScenarioId, onValidationOutcome, onValidationSuccess, scenarioCatalog, showNotice,
     successNotice, validateScenario
   ]);
 

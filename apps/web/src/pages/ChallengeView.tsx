@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { isScenarioId, useAuthStore, useAuditStore, useProgressStore } from "@wireops/core";
+import {
+  isScenarioId,
+  pickTargetedHint,
+  useAuthStore,
+  useAuditStore,
+  useProgressStore,
+  useScenarioStore
+} from "@wireops/core";
 import { SCENARIOS, normalizeHints } from "@wireops/scenarios";
 import { SliderChallenge } from "@/components/SliderChallenge";
 import { DnDChallenge } from "@/components/DnDChallenge";
@@ -10,7 +17,9 @@ import { NoticeToast } from "@/components/NoticeToast";
 import { ProblemShell } from "@/components/ProblemShell";
 import { DebriefPanel } from "@/components/DebriefPanel";
 import { useValidation } from "@/hooks/useValidation";
+import { usePlayerSession } from "@/hooks/usePlayerSession";
 import { useScenarioNavigation } from "@/hooks/useScenarioNavigation";
+import { buildReviewLines } from "@/lib/reviewSnapshot";
 import type { ScenarioIntegration } from "@wireops/scenarios";
 
 type ChallengeModality = "slider" | "dnd" | "quiz";
@@ -93,6 +102,14 @@ export function ChallengeView({ modality }: ChallengeViewProps) {
   }, []);
 
   const scenario = useMemo(() => SCENARIOS.find((s) => s.id === id), [id]);
+  const scenarioCatalog = useScenarioStore((state) => state.catalog);
+  const {
+    showTargetedHint,
+    gateNudgeVisible,
+    acknowledgeDemo,
+    recordOutcome,
+    checkDemoGate
+  } = usePlayerSession(id ?? null, Boolean(scenario?.demonstration));
   const { lastValidation, handleValidateScenario } = useValidation({
     activeScenarioId: id ?? null,
     ...(modality === "slider" ? { currentChallengeValues: sliderValues } : {}),
@@ -102,6 +119,7 @@ export function ChallengeView({ modality }: ChallengeViewProps) {
     invalidNotice: copy.invalidNotice,
     successNotice: copy.successNotice,
     duplicateNotice: "Already validated this session.",
+    onValidationOutcome: recordOutcome,
     onValidationSuccess: useCallback((payload: { xpEarned: number }) => {
       setDebriefState({
         open: true,
@@ -149,6 +167,34 @@ export function ChallengeView({ modality }: ChallengeViewProps) {
   const difficulty = getDifficulty(scenario.xpReward);
   const failedFeedback = lastValidation && !lastValidation.isValid ? lastValidation.feedback : [];
 
+  const guardedValidate = () => {
+    if (!checkDemoGate()) return;
+    handleValidateScenario();
+  };
+
+  const skipDemoAndValidate = () => {
+    acknowledgeDemo();
+    handleValidateScenario();
+  };
+
+  const catalogEntry = id && isScenarioId(id) ? scenarioCatalog[id] : undefined;
+  const targetedHint = (() => {
+    if (!showTargetedHint || !catalogEntry) return null;
+    const picked = pickTargetedHint(catalogEntry.objectives, catalogEntry.hints);
+    if (!picked) return null;
+    return picked.hint ?? `Focus on this objective: ${picked.objectiveLabel}`;
+  })();
+
+  const reviewLines = debriefState.open
+    ? buildReviewLines({
+        scenario,
+        modality,
+        sliderValues,
+        placements,
+        quizAnswers
+      })
+    : [];
+
   return (
     <>
       <NoticeToast message={notice} />
@@ -162,6 +208,7 @@ export function ChallengeView({ modality }: ChallengeViewProps) {
         briefing={scenario.briefing}
         activation={scenario.activation}
         demonstration={scenario.demonstration}
+        onDemonstrationViewed={acknowledgeDemo}
         hints={normalizeHints(scenario.hints)}
       >
         {modality === "slider" && "sliders" in scenario.scene && (
@@ -197,9 +244,11 @@ export function ChallengeView({ modality }: ChallengeViewProps) {
         <div className="mt-4">
           <ValidateGate
             feedback={failedFeedback}
-            onValidate={handleValidateScenario}
+            onValidate={guardedValidate}
             label={copy.validateLabel}
             hint={copy.validateHint}
+            gateNudge={gateNudgeVisible ? { onSkip: skipDemoAndValidate } : null}
+            targetedHint={targetedHint}
           />
         </div>
       </ProblemShell>
@@ -214,6 +263,7 @@ export function ChallengeView({ modality }: ChallengeViewProps) {
             level={level}
             username={username}
             shareUrl={debriefState.shareUrl}
+            reviewLines={reviewLines}
             onNextScenario={
               scenario.integration?.connects_to?.length
                 ? () => {

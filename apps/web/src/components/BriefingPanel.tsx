@@ -9,6 +9,8 @@ interface BriefingPanelProps {
   activation?: ScenarioActivation | undefined;
   demonstration?: ScenarioDemonstration | undefined;
   defaultExpanded?: boolean | undefined;
+  /** Called the first time the user opens the demonstration (Reference) section. */
+  onDemonstrationViewed?: (() => void) | undefined;
 }
 
 export const BriefingPanel = memo(function BriefingPanel({
@@ -16,8 +18,10 @@ export const BriefingPanel = memo(function BriefingPanel({
   activation,
   demonstration,
   defaultExpanded = true,
+  onDemonstrationViewed,
 }: BriefingPanelProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const [demoOpen, setDemoOpen] = useState(false);
 
   return (
     <Card className="border-border bg-card/95">
@@ -89,11 +93,28 @@ export const BriefingPanel = memo(function BriefingPanel({
               {/* Demonstration */}
               {demonstration && (
                 <div className="space-y-1.5 border-t border-border pt-3">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Reference
-                  </p>
-                  <p className="text-xs font-medium text-foreground/70">{demonstration.caption}</p>
-                  <p className="text-sm text-foreground/80 leading-relaxed">{demonstration.content}</p>
+                  <button
+                    type="button"
+                    aria-expanded={demoOpen}
+                    onClick={() => {
+                      setDemoOpen((v) => !v);
+                      if (!demoOpen) onDemonstrationViewed?.();
+                    }}
+                    className="flex w-full items-center justify-between rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Reference
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {demoOpen ? "Hide" : "Show worked example"}
+                    </span>
+                  </button>
+                  {demoOpen && (
+                    <>
+                      <p className="text-xs font-medium text-foreground/70">{demonstration.caption}</p>
+                      <p className="text-sm text-foreground/80 leading-relaxed">{demonstration.content}</p>
+                    </>
+                  )}
                 </div>
               )}
             </CardContent>
