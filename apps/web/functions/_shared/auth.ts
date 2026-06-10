@@ -339,14 +339,19 @@ async function requireSession(context: { request: Request; env: Env }) {
 async function checkActionRateLimit(env: Env, key: string, max: number, windowMinutes: number) {
   await ensureRateLimitTable(env);
   const windowStart = new Date(Date.now() - windowMinutes * 60 * 1000).toISOString();
-  const row = await env.DB.prepare(
-    `SELECT COUNT(*) AS count FROM auth_rate_limits WHERE key = ?1 AND created_at >= ?2`
-  ).bind(key, windowStart).first<{ count: number | null }>();
-  if ((row?.count ?? 0) >= max) {
+  // Count + insert in one transactional D1 batch so concurrent requests are
+  // serialized — closes the check-then-insert race of separate statements.
+  const [countResult] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT COUNT(*) AS count FROM auth_rate_limits WHERE key = ?1 AND created_at >= ?2`
+    ).bind(key, windowStart),
+    env.DB.prepare(`INSERT INTO auth_rate_limits (key, created_at) VALUES (?1, ?2)`)
+      .bind(key, new Date().toISOString())
+  ]);
+  const count = (countResult.results?.[0] as { count: number | null } | undefined)?.count ?? 0;
+  if (count >= max) {
     return { ok: false as const, message: "Too many requests. Try again later." };
   }
-  await env.DB.prepare(`INSERT INTO auth_rate_limits (key, created_at) VALUES (?1, ?2)`)
-    .bind(key, new Date().toISOString()).run();
   return { ok: true as const };
 }
 

@@ -77,7 +77,7 @@ async function applySync(env: Env, email: string, payload: SyncPayload) {
     await env.DB.prepare(
       `INSERT OR IGNORE INTO xp_events (id, user_id, scenario_id, amount, source, verified, created_at)
        VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6)`
-    ).bind(event.id, email, event.scenarioId, event.amount, event.source, now).run();
+    ).bind(event.id, email, event.scenarioId, event.amount, event.source, event.createdAt ?? now).run();
   }
 
   // Server-wins-on-completion upsert (merge semantics in _shared/progress.ts).
@@ -100,6 +100,9 @@ async function applySync(env: Env, email: string, payload: SyncPayload) {
 }
 
 export async function onRequestGet(context: { request: Request; env: Env }) {
+  if (!isAllowedOrigin(context.request)) {
+    return json({ ok: false, message: "Invalid request origin." }, { status: 403 });
+  }
   const session = await requireSession(context);
   if (!session.ok) return session.response;
   return json({ ok: true, data: await fetchServerState(context.env, session.email) });

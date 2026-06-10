@@ -72,6 +72,36 @@ describe("validateSyncPayload", () => {
     expect(validateSyncPayload({ xpEvents: [], progress: [progressRow({ scenarioId: "" })] }).ok).toBe(false);
   });
 
+  it("validates completedAt as a parseable date", () => {
+    expect(validateSyncPayload({ xpEvents: [], progress: [progressRow({ completedAt: "not-a-date" })] }).ok).toBe(false);
+    expect(validateSyncPayload({ xpEvents: [], progress: [progressRow({ completedAt: "2026-06-11T00:00:00.000Z" })] }).ok).toBe(true);
+    expect(validateSyncPayload({ xpEvents: [], progress: [progressRow({ completedAt: null })] }).ok).toBe(true);
+  });
+
+  it("accepts optional client createdAt on events when valid", () => {
+    const result = validateSyncPayload({
+      xpEvents: [event({ createdAt: "2026-06-10T00:00:00.000Z" })],
+      progress: []
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.xpEvents[0].createdAt).toBe("2026-06-10T00:00:00.000Z");
+  });
+
+  it("defaults event createdAt to null when omitted", () => {
+    const result = validateSyncPayload({ xpEvents: [event()], progress: [] });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.xpEvents[0].createdAt).toBeNull();
+  });
+
+  it("rejects unparseable or far-future event createdAt", () => {
+    expect(validateSyncPayload({ xpEvents: [event({ createdAt: "garbage" })], progress: [] }).ok).toBe(false);
+    const future = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    expect(validateSyncPayload({ xpEvents: [event({ createdAt: future })], progress: [] }).ok).toBe(false);
+    const withinSkew = new Date(Date.now() + 60 * 1000).toISOString();
+    expect(validateSyncPayload({ xpEvents: [event({ createdAt: withinSkew })], progress: [] }).ok).toBe(true);
+    expect(validateSyncPayload({ xpEvents: [event({ createdAt: "x".repeat(80) })], progress: [] }).ok).toBe(false);
+  });
+
   it("defaults event source to validation", () => {
     const raw = event();
     delete (raw as Record<string, unknown>)["source"];

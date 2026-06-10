@@ -39,23 +39,26 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
   const validated = validateGuestImportPayload(body);
   if (!validated.ok) return json({ ok: false, message: validated.message }, { status: 400 });
 
-  // Atomically claim the one-time flag — a second call (or a concurrent one)
-  // matches zero rows and gets a 409.
-  const claim = await env.DB.prepare(
-    `UPDATE users SET guest_import_done = 1, updated_at = ?1
-     WHERE email = ?2 AND guest_import_done = 0`
-  ).bind(new Date().toISOString(), session.email).run();
-
-  if ((claim.meta?.changes ?? 0) === 0) {
-    return json({ ok: false, message: "Guest XP has already been imported." }, { status: 409 });
-  }
-
+  // Flag-claim + all inserts run in ONE transactional D1 batch: either the flag
+  // is burned AND every event lands, or nothing happens. A second (or concurrent)
+  // call matches zero rows on the UPDATE and gets a 409.
   const now = new Date().toISOString();
-  for (const event of validated.value.xpEvents) {
-    await env.DB.prepare(
-      `INSERT OR IGNORE INTO xp_events (id, user_id, scenario_id, amount, source, verified, created_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6)`
-    ).bind(event.id, session.email, event.scenarioId, event.amount, event.source, now).run();
+  const statements = [
+    env.DB.prepare(
+      `UPDATE users SET guest_import_done = 1, updated_at = ?1
+       WHERE email = ?2 AND guest_import_done = 0`
+    ).bind(now, session.email),
+    ...validated.value.xpEvents.map((event) =>
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO xp_events (id, user_id, scenario_id, amount, source, verified, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6)`
+      ).bind(event.id, session.email, event.scenarioId, event.amount, event.source, event.createdAt ?? now)
+    )
+  ];
+  const results = await env.DB.batch(statements);
+
+  if ((results[0]?.meta?.changes ?? 0) === 0) {
+    return json({ ok: false, message: "Guest XP has already been imported." }, { status: 409 });
   }
 
   return json({ ok: true, data: { imported: validated.value.xpEvents.length } });

@@ -7,12 +7,15 @@ const MAX_GUEST_IMPORT_TOTAL_XP = 5000;
 const MAX_ID_LENGTH = 128;
 const MAX_SCENARIO_ID_LENGTH = 128;
 const MAX_SOURCE_LENGTH = 64;
+const MAX_TIMESTAMP_LENGTH = 64;
+const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
 
 interface XpEventInput {
   id: string;
   scenarioId: string;
   amount: number;
   source: string;
+  createdAt: string | null;
 }
 
 interface ProgressInput {
@@ -43,7 +46,7 @@ function isBoundedString(value: unknown, maxLength: number): value is string {
 
 function validateXpEvent(raw: unknown, index: number): ValidationResult<XpEventInput> {
   if (!isPlainObject(raw)) return { ok: false, message: `xpEvents[${index}] must be an object.` };
-  if (!hasOnlyKeys(raw, ["id", "scenarioId", "amount", "source"])) {
+  if (!hasOnlyKeys(raw, ["id", "scenarioId", "amount", "source", "createdAt"])) {
     return { ok: false, message: `xpEvents[${index}] contains unknown fields.` };
   }
   if (!isBoundedString(raw["id"], MAX_ID_LENGTH)) {
@@ -60,9 +63,18 @@ function validateXpEvent(raw: unknown, index: number): ValidationResult<XpEventI
   if (!isBoundedString(source, MAX_SOURCE_LENGTH)) {
     return { ok: false, message: `xpEvents[${index}].source must be a non-empty string.` };
   }
+  const createdAt = raw["createdAt"] ?? null;
+  if (createdAt !== null) {
+    if (!isBoundedString(createdAt, MAX_TIMESTAMP_LENGTH) || Number.isNaN(Date.parse(createdAt))) {
+      return { ok: false, message: `xpEvents[${index}].createdAt must be a parseable date string or null.` };
+    }
+    if (Date.parse(createdAt) > Date.now() + MAX_FUTURE_SKEW_MS) {
+      return { ok: false, message: `xpEvents[${index}].createdAt must not be in the future.` };
+    }
+  }
   return {
     ok: true,
-    value: { id: raw["id"], scenarioId: raw["scenarioId"], amount, source }
+    value: { id: raw["id"], scenarioId: raw["scenarioId"], amount, source, createdAt }
   };
 }
 
@@ -82,8 +94,11 @@ function validateProgressRow(raw: unknown, index: number): ValidationResult<Prog
     return { ok: false, message: `progress[${index}].attemptCount must be a non-negative integer.` };
   }
   const completedAt = raw["completedAt"] ?? null;
-  if (completedAt !== null && !isBoundedString(completedAt, 64)) {
-    return { ok: false, message: `progress[${index}].completedAt must be a string or null.` };
+  if (
+    completedAt !== null &&
+    (!isBoundedString(completedAt, MAX_TIMESTAMP_LENGTH) || Number.isNaN(Date.parse(completedAt)))
+  ) {
+    return { ok: false, message: `progress[${index}].completedAt must be a parseable date string or null.` };
   }
   return {
     ok: true,

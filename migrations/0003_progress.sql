@@ -4,7 +4,7 @@
 
 CREATE TABLE IF NOT EXISTS xp_events (
   id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL REFERENCES users(email),
+  user_id TEXT NOT NULL REFERENCES users(email) ON DELETE CASCADE,
   scenario_id TEXT NOT NULL,
   amount INTEGER NOT NULL CHECK(amount >= 0),
   source TEXT NOT NULL DEFAULT 'validation',
@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS xp_events (
 CREATE INDEX IF NOT EXISTS idx_xp_events_user ON xp_events (user_id);
 
 CREATE TABLE IF NOT EXISTS progress (
-  user_id TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES users(email) ON DELETE CASCADE,
   scenario_id TEXT NOT NULL,
   completed INTEGER NOT NULL DEFAULT 0,
   attempt_count INTEGER NOT NULL DEFAULT 0,
