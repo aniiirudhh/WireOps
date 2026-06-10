@@ -183,12 +183,21 @@ Branch: `feat/phase-2-accounts` (off main @ daba7cf, Phase 1 merged).
       in `packages/core` for 2.2. Local Dexie analytics intact.
 
 ### 2.2 Server-authoritative progress
-- [ ] D1 tables: `progress`, `xp_events` (append-only ledger) — migration 0003
-- [ ] D1 sync adapter behind `SyncAdapter` boundary; Dexie stays offline
-      source of truth; two-way reconcile (server wins completion; XP ledger
-      union deduped by event id)
-- [ ] Anti-tamper: server recomputes XP from own ledger; guest XP one-time
-      import capped + flagged `unverified`
+- [x] D1 tables: `progress`, `xp_events` (append-only ledger, FK cascade) —
+      migration 0003 (d37345d, hardening 4d191da). Applied LOCAL only —
+      **owner action: `wrangler d1 migrations apply wireops-db --remote`
+      before deploying.**
+- [x] Endpoints `GET/POST /api/progress/sync` + `POST /api/progress/import-guest`:
+      session auth, origin checks, atomic rate limit (D1 batch), strict payload
+      validation (caps 200 events / 0-1000 XP), INSERT OR IGNORE dedupe,
+      server-wins completion, transactional one-time guest import gated in SQL
+      (replay injects nothing — 482332d)
+- [x] D1 sync adapter behind `SyncAdapter` boundary (e455e1f, fixes ef6dbd2):
+      Dexie offline source of truth; two-way reconcile, deterministic event ids,
+      multi-chunk safe, delta pushes, silent degradation to local-only; wired
+      only for authenticated non-guest cloudflare sessions
+- [x] Anti-tamper: server recomputes totals via SUM over own ledger; guest XP
+      one-time import capped 5000 + flagged `verified=0`
 
 ### 2.1 Auth productization
 - [ ] Branded email template + resend flow
