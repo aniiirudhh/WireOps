@@ -10,7 +10,7 @@
 |---|---|---|
 | 0 — Foundation Hardening | §6 | ✅ COMPLETE |
 | 1 — Core Loop Excellence | §7 | ✅ COMPLETE (modality-mix content backlog continues) |
-| 2 — Accounts & Progress | §8 | not started |
+| 2 — Accounts & Progress | §8 | IN PROGRESS |
 | 3 — Engagement & Retention | §9 | not started |
 | 4 — Monetization | §10 | not started |
 | 5 — Collaboration & B2B | §11 | not started |
@@ -166,6 +166,45 @@ Attack order per recommendation: 0.x numbers below = PRD epic numbers.
 - [x] Offline reload works for free content (SW cache E2E)
 
 **Phase 1: COMPLETE** (modality-mix content backlog continues under 1.3)
+
+## Phase 2 — Accounts & Progress (PRD §8)
+
+Branch: `feat/phase-2-accounts` (off main @ daba7cf, Phase 1 merged).
+
+> ⚠️ OWNER ACTION: `git push origin main` was rejected — the GitHub OAuth token
+> lacks the `workflow` scope (CI workflow file in the diff). Run
+> `gh auth refresh -h github.com -s workflow`, then `git push origin main`.
+> Local main already contains the Phase 1 merge.
+
+### 2.4 Supabase decommission (done first — unblocks "exactly one backend")
+- [x] All Supabase code deleted (5f563cd): sync adapter, client stub,
+      SupabaseAnalyticsPanel, supabase/migrations, @supabase dep + lockfile,
+      CSP entry, env vars. `SyncAdapter` + `noopSyncAdapter` boundary kept
+      in `packages/core` for 2.2. Local Dexie analytics intact.
+
+### 2.2 Server-authoritative progress
+- [ ] D1 tables: `progress`, `xp_events` (append-only ledger) — migration 0003
+- [ ] D1 sync adapter behind `SyncAdapter` boundary; Dexie stays offline
+      source of truth; two-way reconcile (server wins completion; XP ledger
+      union deduped by event id)
+- [ ] Anti-tamper: server recomputes XP from own ledger; guest XP one-time
+      import capped + flagged `unverified`
+
+### 2.1 Auth productization
+- [ ] Branded email template + resend flow
+- [ ] Session list + "log out everywhere"; account deletion (GDPR purge +
+      export-before-delete JSON)
+- [ ] Roles server-checked (`learner`/`instructor`/`admin`)
+
+### 2.3 Privacy & compliance
+- [ ] Privacy policy + ToS pages; cookie disclosure
+- [ ] Data inventory doc; PII confined to `users.email`
+
+### Phase 2 exit gate (PRD §8 acceptance)
+- [ ] Same account on two devices → identical progress within one sync cycle
+- [ ] Account deletion verifiably purges all user rows
+- [ ] Server XP ledger authoritative; tampered client totals never propagate
+- [x] Exactly one backend stack remains in the repo
 
 ## Guardrails (CLAUDE.md non-negotiables, as amended by PRD §13.1)
 

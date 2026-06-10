@@ -14,7 +14,7 @@ Goal: Turn first-time visitors into returning users.
 
 ### 4. Enable D1 Sync in Production (ops)
 - D1 sync adapter lands in Phase 2.2 (Cloudflare D1 is the only backend)
-- Already fully wired in `packages/auth` — just needs env vars to activate
+- Not yet built — `SyncAdapter` boundary exists in `packages/core`; D1 implementation is the Phase 2.2 deliverable
 - Unlocks: persistent accounts, cross-device XP, public leaderboard, profile URLs
 
 ### 5. Public Leaderboard (~4-5 hrs)
