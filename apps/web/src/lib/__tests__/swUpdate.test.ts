@@ -1,5 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
-import { applyUpdate, isUpdateWaiting, subscribeToSwWaiting } from "../swUpdate";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  applyUpdate,
+  isUpdateWaiting,
+  resetSwUpdateStateForTests,
+  subscribeToSwWaiting,
+} from "../swUpdate";
+
+beforeEach(() => {
+  resetSwUpdateStateForTests();
+});
 
 describe("isUpdateWaiting", () => {
   it("returns true when a worker is waiting and a controller exists", () => {

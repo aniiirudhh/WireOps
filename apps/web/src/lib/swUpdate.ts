@@ -8,6 +8,12 @@ const listeners = new Set<SwWaitingListener>();
 let knownWaiting: ServiceWorker | null = null;
 let reloading = false;
 
+/** Test-only: reset module-level state so tests stay isolated. */
+export function resetSwUpdateStateForTests(): void {
+  knownWaiting = null;
+  reloading = false;
+}
+
 function notifyWaiting(waiting: ServiceWorker): void {
   knownWaiting = waiting;
   listeners.forEach((listener) => listener(waiting));
@@ -57,10 +63,14 @@ export function applyUpdate(
   waiting: ServiceWorker,
   reload: () => void = () => window.location.reload()
 ): void {
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (reloading) return;
-    reloading = true;
-    reload();
-  });
+  navigator.serviceWorker.addEventListener(
+    "controllerchange",
+    () => {
+      if (reloading) return;
+      reloading = true;
+      reload();
+    },
+    { once: true }
+  );
   waiting.postMessage({ type: "SKIP_WAITING" });
 }
