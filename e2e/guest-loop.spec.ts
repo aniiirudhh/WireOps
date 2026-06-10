@@ -41,6 +41,9 @@ test("guest completes the quiz learning loop and earns XP", async ({ page }) => 
 
   // Correct answers per objectiveResolver: q1=b, q2=c, q3=a, q4=d.
   await answerQuiz(page, [1, 2, 0, 3]);
+
+  // Demonstration gate: open the Reference worked example before validating.
+  await page.getByRole("button", { name: /reference/i }).click();
   await page.getByRole("button", { name: /validate answers/i }).click();
 
   // Debrief opens on success with the integration summary and XP earned.
@@ -68,7 +71,10 @@ test("guest gets failure feedback and no debrief on wrong answers", async ({ pag
 
   // Deliberately wrong: option a everywhere (q1 correct is b).
   await answerQuiz(page, [0, 0, 0, 0]);
+
+  // First Validate is blocked by the demonstration gate — take the skip path.
   await page.getByRole("button", { name: /validate answers/i }).click();
+  await page.getByRole("button", { name: /skip and validate/i }).click();
 
   await expect(page.getByText(/objective pending|not all answers/i).first()).toBeVisible();
   await expect(page.getByText(/you confirmed the four cloud primitives/i)).not.toBeVisible();
