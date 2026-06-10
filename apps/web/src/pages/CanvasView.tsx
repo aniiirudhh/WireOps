@@ -35,6 +35,7 @@ import { Link2 } from "lucide-react";
 import { ScenarioHub } from "@/components/ScenarioHub";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { MOBILE_READONLY_NOTICE } from "@/lib/mobileCopy";
 import { useChallengeState } from "@/hooks/useChallengeState";
 import { useValidation } from "@/hooks/useValidation";
 import { usePlayerSession } from "@/hooks/usePlayerSession";
@@ -492,7 +493,7 @@ export function CanvasView() {
                   <CardTitle className="text-base">Interactive Canvas</CardTitle>
                   <CardDescription>
                     {isMobileViewport
-                      ? "View-only on small screens — pan and zoom to explore the architecture. Switch to a larger screen to edit."
+                      ? MOBILE_READONLY_NOTICE
                       : "Drag nodes, connect services, and double-click any node to tune infra or AI/ML lifecycle settings."}
                   </CardDescription>
                 </CardHeader>

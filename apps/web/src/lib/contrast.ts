@@ -57,19 +57,36 @@ export function contrastRatio(a: Rgb, b: Rgb): number {
  */
 export function extractCssVariables(css: string, selector: string): Record<string, string> {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const blockMatch = css.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`));
-  if (!blockMatch) {
+  const openMatch = css.match(new RegExp(`${escaped}\\s*\\{`));
+  if (!openMatch || openMatch.index === undefined) {
     throw new Error(`Selector "${selector}" not found in CSS`);
   }
-  const vars: Record<string, string> = {};
-  const varPattern = /--([\w-]+)\s*:\s*([^;]+);/g;
-  const body = blockMatch[1] ?? "";
-  for (const match of body.matchAll(varPattern)) {
-    const name = match[1];
-    const value = match[2];
-    if (name !== undefined && value !== undefined) {
-      vars[name] = value.trim();
+
+  // Brace-depth-aware scan so nested blocks (e.g. @media, comments containing
+  // braces are rare but nested rules are not) don't truncate the body.
+  const bodyStart = openMatch.index + openMatch[0].length;
+  let depth = 1;
+  let bodyEnd = -1;
+  for (let i = bodyStart; i < css.length; i++) {
+    const ch = css[i];
+    if (ch === "{") depth += 1;
+    else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        bodyEnd = i;
+        break;
+      }
     }
   }
-  return vars;
+  if (bodyEnd === -1) {
+    throw new Error(`Unbalanced braces: block for selector "${selector}" never closes`);
+  }
+
+  const body = css.slice(bodyStart, bodyEnd);
+  const varPattern = /--([\w-]+)\s*:\s*([^;]+);/g;
+  return Object.fromEntries(
+    [...body.matchAll(varPattern)]
+      .filter((match) => match[1] !== undefined && match[2] !== undefined)
+      .map((match) => [match[1] as string, (match[2] as string).trim()]),
+  );
 }

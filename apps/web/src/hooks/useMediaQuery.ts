@@ -27,5 +27,6 @@ export function useMediaQuery(query: string): boolean {
 }
 
 export function useIsMobileViewport(): boolean {
+  // 767px is intentional: Tailwind's md breakpoint (768px) minus 1.
   return useMediaQuery("(max-width: 767px)");
 }
