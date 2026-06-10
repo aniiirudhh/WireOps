@@ -323,8 +323,37 @@ async function fetchSession(env: Env, token: string) {
   ).bind(tokenHash).first<SessionRow>();
 }
 
+// Resolve the authenticated session from the request cookie, or a 401 JSON response.
+async function requireSession(context: { request: Request; env: Env }) {
+  const token = readCookie(context.request, COOKIE_NAME);
+  if (token) {
+    const session = await fetchSession(context.env, token);
+    if (session && !session.revoked_at && new Date(session.expires_at).getTime() >= Date.now()) {
+      return { ok: true as const, email: session.email, role: session.role };
+    }
+  }
+  return { ok: false as const, response: json({ ok: false, message: "Authentication required." }, { status: 401 }) };
+}
+
+// Generic fixed-window rate limit keyed by an arbitrary string (reuses auth_rate_limits).
+async function checkActionRateLimit(env: Env, key: string, max: number, windowMinutes: number) {
+  await ensureRateLimitTable(env);
+  const windowStart = new Date(Date.now() - windowMinutes * 60 * 1000).toISOString();
+  const row = await env.DB.prepare(
+    `SELECT COUNT(*) AS count FROM auth_rate_limits WHERE key = ?1 AND created_at >= ?2`
+  ).bind(key, windowStart).first<{ count: number | null }>();
+  if ((row?.count ?? 0) >= max) {
+    return { ok: false as const, message: "Too many requests. Try again later." };
+  }
+  await env.DB.prepare(`INSERT INTO auth_rate_limits (key, created_at) VALUES (?1, ?2)`)
+    .bind(key, new Date().toISOString()).run();
+  return { ok: true as const };
+}
+
 export {
   COOKIE_NAME,
+  checkActionRateLimit,
+  requireSession,
   checkRateLimit,
   clearSessionCookie,
   isAllowedOrigin,
