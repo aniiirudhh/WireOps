@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { quizOptions } from "./helpers";
 
 // Critical guest loop (PRD section 6, epic 0.2):
 // land -> auth via local fallback (preview server has no /api, adapter falls back)
@@ -22,13 +23,8 @@ async function openCloudFundamentalsQuiz(page: Page) {
   await page.waitForURL("**/challenge/quiz/cloud-fundamentals-quiz");
 }
 
-// Option buttons render as "a. <label>" ... "d. <label>", 4 per question, in DOM order.
-function optionButtons(page: Page) {
-  return page.getByRole("button", { name: /^[a-d]\./ });
-}
-
 async function answerQuiz(page: Page, answers: ReadonlyArray<number>) {
-  const options = optionButtons(page);
+  const options = quizOptions(page);
   await expect(options).toHaveCount(16);
   for (let question = 0; question < answers.length; question += 1) {
     await options.nth(question * 4 + answers[question]!).click();
@@ -50,7 +46,7 @@ test("guest completes the quiz learning loop and earns XP", async ({ page }) => 
   await expect(page.getByText(/you confirmed the four cloud primitives/i)).toBeVisible({
     timeout: 10_000
   });
-  await expect(page.getByText(/90/).first()).toBeVisible();
+  await expect(page.getByText(/\b90\b/).first()).toBeVisible();
 
   // Reload: session survives (adapter falls back on 200-HTML /api responses)
   // and XP persists in the progress store.
