@@ -264,6 +264,13 @@ const classifyIamPermissions: ScenarioCard = {
   } as DnDChallengePayload
 };
 
+// Domain-facing slices: the same scenario objects are also surfaced inside
+// their matching domain display-categories (cloud, docker-k8s, cicd, security)
+// so each domain shows its slider/dnd modalities — see categories/index.ts.
+export const cloudExtraChallengeScenarios = [configureCdnParameters];
+export const cicdChallengeScenarios = [classifyCicdPipelineStages];
+export const securityChallengeScenarios = [classifyIamPermissions];
+
 export const challengeScenarios = [
   ...cloudChallengeScenarios,
   configureCdnParameters,

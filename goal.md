@@ -9,7 +9,7 @@
 | Phase | PRD § | Status |
 |---|---|---|
 | 0 — Foundation Hardening | §6 | ✅ COMPLETE |
-| 1 — Core Loop Excellence | §7 | IN PROGRESS |
+| 1 — Core Loop Excellence | §7 | ✅ COMPLETE (modality-mix content backlog continues) |
 | 2 — Accounts & Progress | §8 | not started |
 | 3 — Engagement & Retention | §9 | not started |
 | 4 — Monetization | §10 | not started |
@@ -111,9 +111,10 @@ Attack order per recommendation: 0.x numbers below = PRD epic numbers.
 ### 1.2 Scenario player polish
 - [x] **Reload-bounce bug fixed** (root cause was adapter mis-reading SPA-fallback
       HTML as "no session", not AuthGuard timing — see 0.2 notes)
-- [ ] Demonstration must be opened/skipped before first Validate (XP rules unchanged)
-- [ ] Targeted hint after 2 failed validations (tie to failing criterion)
-- [ ] Debrief "review what you built" snapshot
+- [x] Demonstration must be opened/skipped before first Validate (XP rules unchanged)
+      (fd1ae2d, follow-up 057f8d5)
+- [x] Targeted hint after 2 failed validations (tie to failing criterion) (fd1ae2d)
+- [x] Debrief "review what you built" snapshot (fd1ae2d)
 
 ### 1.3 Content migration & velocity
 - [x] **LEGACY_ALLOWLIST emptied: all 35 scenarios migrated** to blueprint format
@@ -122,7 +123,21 @@ Attack order per recommendation: 0.x numbers below = PRD epic numbers.
       Start / Reference panels). Allowlist locked empty in CI.
 - [x] `pnpm new:scenario <id> <category> <modality>` blueprint-compliant scaffold
       (`scripts/new-scenario.mjs` → drafts/ stub with all Merrill fields)
-- [ ] Modality mix per domain per blueprint (~3 canvas / 2 slider / 2 dnd / 1 quiz)
+- [~] Modality mix per domain per blueprint (~3 canvas / 2 slider / 2 dnd / 1 quiz):
+      challenge scenarios now ALSO surfaced in their matching domain categories
+      (same objects, kept in "challenges" too; ScenarioPicker membership is
+      category-array based). Post-change picker-visible mix:
+      | domain | canvas | slider | dnd | quiz |
+      |---|---|---|---|---|
+      | cloud | 14 | 5 | 2 | 3 |
+      | mlops | 7 | 0 | 0 | 1 |
+      | docker-k8s | 4 | 1 | 2 | 2 |
+      | networking | 8 | 0 | 0 | 2 |
+      | cicd | 8 | 0 | 1 | 1 |
+      | security | 7 | 0 | 1 | 2 |
+      | platform-engineering | 6 | 0 | 0 | 1 |
+      Remaining deficit (~1-2 sliders + ~1-2 dnd per non-cloud domain) is an
+      ongoing content backlog — author via `pnpm new:scenario` scaffold.
 
 ### 1.4 Accessibility & responsive
 - [x] DnD keyboard path: click/Enter to select item → activate zone to place;
@@ -131,22 +146,26 @@ Attack order per recommendation: 0.x numbers below = PRD epic numbers.
 - [x] Slider: label htmlFor/id association, aria-valuetext (value + target range),
       focus-visible ring. Quiz was already button-based (keyboard OK).
 - [x] Modal focus trap via Radix Dialog (pre-existing, verified)
-- [ ] Contrast audit on both themes + full picker pass (remaining)
-- [~] <768px: MobileBanner notice pre-existing; canvas read-only enforcement on
-      mobile still to formalize
+- [x] Contrast audit on both themes (ad9807d/69bb3dc: WCAG AA test for both
+      themes; --primary 48%→37%, light --destructive 60.2%→50%)
+- [x] <768px: read-only canvas formalized via `useMediaQuery` + `readOnly` prop
+      (MobileBanner notice retained)
 
 ### 1.5 PWA completion
 - [x] Service worker (`apps/web/public/sw.js`): shell precache, network-first
       navigations with offline fallback, cache-first hashed assets, /api never
-      intercepted; registered prod-only in main.tsx. Update toast still to add.
-- [~] Offline reload: works for cached shell + assets; verify on deployed HTTPS
-      origin (SW requires secure context)
+      intercepted; registered prod-only in main.tsx. Update toast with explicit
+      reload landed (e61841e, listener fix ea7a15a).
+- [x] Offline reload: E2E-verified locally via SW cache assertions
+      (f4cc914/9c54bd2)
 
 ### Phase 1 exit gate (PRD §7 acceptance)
-- [ ] New-visitor E2E: land → guided → validate → XP, no account, <3 min
+- [x] New-visitor E2E: land → guided → validate → XP, no account, <3 min
 - [x] 100% picker-visible scenarios blueprint-compliant (allowlist empty)
-- [ ] Keyboard-only completion for slider/dnd/quiz
-- [ ] Offline reload works for free content
+- [x] Keyboard-only completion for slider/dnd/quiz
+- [x] Offline reload works for free content (SW cache E2E)
+
+**Phase 1: COMPLETE** (modality-mix content backlog continues under 1.3)
 
 ## Guardrails (CLAUDE.md non-negotiables, as amended by PRD §13.1)
 

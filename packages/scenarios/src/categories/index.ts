@@ -8,7 +8,14 @@ import { networkingScenarios } from "./networking";
 import { cicdScenarios } from "./cicd";
 import { securityScenarios } from "./security";
 import { platformEngineeringScenarios } from "./platform-engineering";
-import { challengeScenarios } from "./challenges";
+import {
+  challengeScenarios,
+  cloudExtraChallengeScenarios,
+  cicdChallengeScenarios,
+  securityChallengeScenarios
+} from "./challenges";
+import { cloudChallengeScenarios } from "./cloud/challenges";
+import { dockerK8sChallengeScenarios } from "./docker-k8s/challenges";
 import { quizScenarios } from "./quizzes";
 import { redesignedScenarios } from "./redesigned";
 
@@ -31,7 +38,9 @@ export const scenarioCategories: ScenarioCategory[] = [
     icon: "Cloud",
     scenarios: [
       ...redesignedScenarios.filter((s) => s.category === "cloud"),
-      ...withHiddenLegacy([...cloudScenarios, ...quizScenarios.filter((s) => s.category === "cloud")])
+      ...withHiddenLegacy([...cloudScenarios, ...quizScenarios.filter((s) => s.category === "cloud")]),
+      ...cloudChallengeScenarios,
+      ...cloudExtraChallengeScenarios
     ]
   },
   {
@@ -48,7 +57,8 @@ export const scenarioCategories: ScenarioCategory[] = [
     label: "Docker & K8s",
     icon: "Boxes",
     scenarios: [
-      ...withHiddenLegacy([...dockerK8sScenarios, ...quizScenarios.filter((s) => s.category === "docker-k8s")])
+      ...withHiddenLegacy([...dockerK8sScenarios, ...quizScenarios.filter((s) => s.category === "docker-k8s")]),
+      ...dockerK8sChallengeScenarios
     ]
   },
   {
@@ -66,7 +76,8 @@ export const scenarioCategories: ScenarioCategory[] = [
     icon: "GitBranch",
     scenarios: [
       ...redesignedScenarios.filter((s) => s.category === "cicd"),
-      ...withHiddenLegacy([...cicdScenarios, ...quizScenarios.filter((s) => s.category === "cicd")])
+      ...withHiddenLegacy([...cicdScenarios, ...quizScenarios.filter((s) => s.category === "cicd")]),
+      ...cicdChallengeScenarios
     ]
   },
   {
@@ -75,7 +86,8 @@ export const scenarioCategories: ScenarioCategory[] = [
     icon: "Shield",
     scenarios: [
       ...redesignedScenarios.filter((s) => s.category === "security"),
-      ...withHiddenLegacy([...securityScenarios, ...quizScenarios.filter((s) => s.category === "security")])
+      ...withHiddenLegacy([...securityScenarios, ...quizScenarios.filter((s) => s.category === "security")]),
+      ...securityChallengeScenarios
     ]
   },
   {
@@ -96,11 +108,18 @@ export const scenarioCategories: ScenarioCategory[] = [
 ];
 
 // allScenarios includes the demo scenario so App.tsx can find it via SCENARIOS.find()
-// It is NOT in scenarioCategories, so it won't appear in the picker UI
+// It is NOT in scenarioCategories, so it won't appear in the picker UI.
+// Deduped by id: challenge scenarios appear in both their domain category
+// and the "challenges" category (same object references, listed twice).
+const seenIds = new Set<string>();
 export const allScenarios: ScenarioCard[] = [
   ...demoScenarios,
   ...scenarioCategories.flatMap((category) => category.scenarios)
-];
+].filter((s) => {
+  if (seenIds.has(s.id)) return false;
+  seenIds.add(s.id);
+  return true;
+});
 
 // Register all scenarios into the store catalog so the store no longer needs
 // the inline legacy catalog. Called at module load time (once per page load).
