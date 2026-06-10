@@ -9,6 +9,7 @@
     "preview": "vite preview --host --port 4173",
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "lint": "tsc -p tsconfig.app.json --noEmit",
+    "test": "vitest run",
     "clean": "rimraf dist",
     "analyze": "ANALYZE=true vite build"
   },
@@ -37,6 +38,7 @@
     "rimraf": "6.1.0",
     "rollup-plugin-visualizer": "^7.0.1",
     "typescript": "5.9.3",
-    "vite": "6.4.1"
+    "vite": "6.4.1",
+    "vitest": "3.2.3"
   }
 }

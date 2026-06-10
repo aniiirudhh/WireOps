@@ -7,6 +7,8 @@ import "./styles/wireops-design.css";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { assertScenarioCatalogReady, logger } from "@wireops/core";
 import { initTelemetry } from "@/lib/telemetry";
+import { watchRegistrationForUpdates } from "@/lib/swUpdate";
+import { SwUpdateBanner } from "@/components/SwUpdateBanner";
 import "@wireops/scenarios";
 
 assertScenarioCatalogReady();
@@ -14,9 +16,14 @@ initTelemetry();
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch((error) => {
-      logger.warn("serviceWorker", "Registration failed", error);
-    });
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then((registration) => {
+        watchRegistrationForUpdates(registration);
+      })
+      .catch((error) => {
+        logger.warn("serviceWorker", "Registration failed", error);
+      });
   });
 }
 
@@ -38,6 +45,7 @@ createRoot(document.getElementById("root")!).render(
     <ErrorBoundary>
       <BrowserRouter basename={basename}>
         <App />
+        <SwUpdateBanner />
       </BrowserRouter>
     </ErrorBoundary>
   </StrictMode>

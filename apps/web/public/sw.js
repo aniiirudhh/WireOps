@@ -4,13 +4,19 @@
    - hashed /assets/: cache-first (immutable filenames)
    - /api/: never intercepted
 */
-const CACHE = "wireops-v1";
+const CACHE = "wireops-v2";
 const SHELL = ["/", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting())
-  );
+  // No skipWaiting here: the new worker stays in "waiting" until the page
+  // explicitly opts in via the SKIP_WAITING message (user clicks Reload).
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {
