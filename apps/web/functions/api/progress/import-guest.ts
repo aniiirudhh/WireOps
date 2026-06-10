@@ -39,25 +39,28 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
   const validated = validateGuestImportPayload(body);
   if (!validated.ok) return json({ ok: false, message: validated.message }, { status: 400 });
 
-  // Flag-claim + all inserts run in ONE transactional D1 batch: either the flag
-  // is burned AND every event lands, or nothing happens. A second (or concurrent)
-  // call matches zero rows on the UPDATE and gets a 409.
+  // All inserts + flag-claim run in ONE transactional D1 batch. Each INSERT is
+  // gated in SQL on guest_import_done = 0, so on replay (flag already burned)
+  // every INSERT matches zero rows and nothing lands — even with brand-new event
+  // ids. The flag-claim UPDATE runs LAST; zero changes there means already
+  // imported and we return 409.
   const now = new Date().toISOString();
   const statements = [
-    env.DB.prepare(
-      `UPDATE users SET guest_import_done = 1, updated_at = ?1
-       WHERE email = ?2 AND guest_import_done = 0`
-    ).bind(now, session.email),
     ...validated.value.xpEvents.map((event) =>
       env.DB.prepare(
         `INSERT OR IGNORE INTO xp_events (id, user_id, scenario_id, amount, source, verified, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6)`
+         SELECT ?1, ?2, ?3, ?4, ?5, 0, ?6
+         WHERE (SELECT guest_import_done FROM users WHERE email = ?2) = 0`
       ).bind(event.id, session.email, event.scenarioId, event.amount, event.source, event.createdAt ?? now)
-    )
+    ),
+    env.DB.prepare(
+      `UPDATE users SET guest_import_done = 1, updated_at = ?1
+       WHERE email = ?2 AND guest_import_done = 0`
+    ).bind(now, session.email)
   ];
   const results = await env.DB.batch(statements);
 
-  if ((results[0]?.meta?.changes ?? 0) === 0) {
+  if ((results[results.length - 1]?.meta?.changes ?? 0) === 0) {
     return json({ ok: false, message: "Guest XP has already been imported." }, { status: 409 });
   }
 
