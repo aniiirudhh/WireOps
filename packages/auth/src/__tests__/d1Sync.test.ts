@@ -199,6 +199,62 @@ describe("createD1SyncAdapter", () => {
     expect(added).toEqual([]);
   });
 
+  it("merges server events from EVERY chunk without duplicate local adds (>200 events)", async () => {
+    // 250 local events → 2 chunks (200 + 50).
+    const locals = Array.from({ length: 250 }, (_, i) => localEvent(10, `local-${i}`, i + 1));
+    deps.getLocalEvents = vi.fn(async () => locals);
+
+    const remote = (n: number): SyncXpEvent & { verified: boolean } => ({
+      id: `remote-${n}:${9000 + n}`,
+      scenarioId: `remote-${n}`,
+      amount: 5,
+      source: "validation",
+      verified: true,
+      createdAt: new Date(9000 + n).toISOString()
+    });
+    // Chunk 1 response carries remote-1 + remote-2; chunk 2 (the final one)
+    // repeats remote-2 and adds remote-3. All three must land locally, once.
+    const responses = [
+      jsonResponse({ ok: true, data: serverState({ xpEvents: [remote(1), remote(2)] }) }),
+      jsonResponse({ ok: true, data: serverState({ xpEvents: [remote(2), remote(3)] }) })
+    ];
+    const fetchMock = vi.fn(async () => responses.shift()!);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const adapter = createD1SyncAdapter(deps);
+    await adapter.pushXPEvent("u", 0, "x");
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const bodies = fetchMock.mock.calls.map(
+      (call) => JSON.parse(String((call as unknown as [string, RequestInit])[1].body)) as { xpEvents: SyncXpEvent[] }
+    );
+    expect(bodies[0]!.xpEvents).toHaveLength(200);
+    expect(bodies[1]!.xpEvents).toHaveLength(50);
+
+    // every chunk's server events merged, each exactly once
+    expect(added.map((e) => e.reason).sort()).toEqual(["remote-1", "remote-2", "remote-3"]);
+    expect(new Set(added.map((e) => deriveEventId(e.reason, e.createdAt))).size).toBe(added.length);
+  });
+
+  it("seeds later reconciles with server-known ids — steady state pushes only the delta", async () => {
+    const locals = [localEvent(100, "a", 1), localEvent(50, "b", 2)];
+    deps.getLocalEvents = vi.fn(async () => locals);
+    const fetchMock = vi.fn(async () => jsonResponse({ ok: true, data: serverState() }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const adapter = createD1SyncAdapter(deps);
+    await adapter.pushXPEvent("u", 0, "x");
+    // new local event between reconciles
+    deps.getLocalEvents = vi.fn(async () => [...locals, localEvent(25, "c", 3)]);
+    await adapter.pushXPEvent("u", 0, "x");
+
+    const bodies = fetchMock.mock.calls.map(
+      (call) => JSON.parse(String((call as unknown as [string, RequestInit])[1].body)) as { xpEvents: SyncXpEvent[] }
+    );
+    expect(bodies[0]!.xpEvents.map((e) => e.id)).toEqual(["a:1", "b:2"]);
+    expect(bodies[1]!.xpEvents.map((e) => e.id)).toEqual(["c:3"]); // delta only
+  });
+
   it("never recomputes or pushes XP outside the existing ledger rows", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ ok: true, data: serverState() })));
     const adapter = createD1SyncAdapter(deps);

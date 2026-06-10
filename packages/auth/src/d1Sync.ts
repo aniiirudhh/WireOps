@@ -179,6 +179,9 @@ export function createD1SyncAdapter(deps: D1SyncDeps): D1CompatibleSyncAdapter {
   // (a fresh instance is created on the next login).
   let endpointUnavailable = false;
   let inFlight: Promise<void> | null = null;
+  // Ids the server is known to hold (confirmed by prior reconciles). Seeds the
+  // push selection so steady-state reconciles only push the local delta.
+  let serverKnownIds: ReadonlySet<string> = new Set<string>();
 
   async function reconcileOnce(): Promise<void> {
     if (endpointUnavailable) return;
@@ -186,16 +189,23 @@ export function createD1SyncAdapter(deps: D1SyncDeps): D1CompatibleSyncAdapter {
     const localEvents = await deps.getLocalEvents();
     const localProgress = await deps.getLocalProgress();
 
-    // Single round trip: POST everything local (server dedupes by id) and get
-    // fresh server state back. Chunked to respect the server's 200-row cap.
-    const allEvents = selectEventsToPush(localEvents, new Set());
+    // POST local rows the server doesn't already know (server still dedupes by
+    // id via INSERT OR IGNORE). Chunked to respect the server's 200-row cap.
+    const allEvents = selectEventsToPush(localEvents, serverKnownIds);
     const eventChunks: SyncXpEvent[][] = [];
     for (let i = 0; i < allEvents.length; i += MAX_EVENTS_PER_REQUEST) {
       eventChunks.push(allEvents.slice(i, i + MAX_EVENTS_PER_REQUEST));
     }
     if (eventChunks.length === 0) eventChunks.push([]);
 
-    let serverState: ServerSyncState | null = null;
+    // Running sets across chunks: localKnownIds prevents duplicate local adds
+    // when the same server event shows up in multiple chunk responses;
+    // confirmedServerIds becomes next reconcile's push-exclusion baseline.
+    const localKnownIds = new Set(localEvents.map((e) => deriveEventId(e.reason, e.createdAt)));
+    const confirmedServerIds = new Set(serverKnownIds);
+    const eventsToAdd: LocalXpEvent[] = [];
+    let serverProgress: ServerSyncState["progress"] | null = null;
+
     for (const [index, chunk] of eventChunks.entries()) {
       const result = await syncRequest("POST", {
         xpEvents: chunk,
@@ -203,20 +213,34 @@ export function createD1SyncAdapter(deps: D1SyncDeps): D1CompatibleSyncAdapter {
       });
       if (!result.ok) {
         if (result.endpointUnavailable) endpointUnavailable = true;
-        return; // silent local-only degradation
+        // Keep ids confirmed by chunks that did land, then degrade silently.
+        serverKnownIds = confirmedServerIds;
+        return;
       }
-      serverState = result.data;
+      // The server accepted this chunk and returned its current view — fold
+      // BOTH into the running sets so no chunk's server events are dropped.
+      for (const pushed of chunk) confirmedServerIds.add(pushed.id);
+      for (const remote of result.data.xpEvents) {
+        confirmedServerIds.add(remote.id);
+        if (localKnownIds.has(remote.id)) continue;
+        const createdAt = remote.createdAt ? Date.parse(remote.createdAt) : Date.now();
+        if (Number.isNaN(createdAt)) continue;
+        localKnownIds.add(remote.id);
+        eventsToAdd.push({ delta: remote.amount, reason: remote.scenarioId, createdAt });
+      }
+      serverProgress = result.data.progress;
     }
-    if (!serverState) return;
+    serverKnownIds = confirmedServerIds;
+    if (!serverProgress) return;
 
     // Merge response into local state. Completion is server-wins; XP totals are
     // server-authoritative via the merged ledger (unknown server events land in
     // Dexie and the progress store recomputes from the full ledger).
-    for (const event of selectEventsToAdd(serverState.xpEvents, localEvents)) {
+    for (const event of eventsToAdd) {
       await deps.addLocalEvent(event);
     }
     await deps.applyServerProgress(
-      serverState.progress.map(({ scenarioId, completed, attemptCount, completedAt }) => ({
+      serverProgress.map(({ scenarioId, completed, attemptCount, completedAt }) => ({
         scenarioId,
         completed,
         attemptCount,
@@ -229,7 +253,11 @@ export function createD1SyncAdapter(deps: D1SyncDeps): D1CompatibleSyncAdapter {
   function runReconcile(): Promise<void> {
     if (!inFlight) {
       inFlight = reconcileOnce()
-        .catch(() => {})
+        .catch((error) => {
+          // Degradation contract unchanged (never throws to callers), but keep
+          // failures dev-visible instead of swallowing them entirely.
+          console.warn("[wireops] d1 sync reconcile failed:", error);
+        })
         .finally(() => {
           inFlight = null;
         });

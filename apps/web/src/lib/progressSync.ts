@@ -55,10 +55,13 @@ const syncDeps: D1SyncDeps = {
       .filter(isScenarioId);
     if (serverCompleted.length === 0) return;
     useScenarioStore.setState((state) => {
-      const merged = [
-        ...state.completedScenarioIds,
-        ...serverCompleted.filter((id) => !state.completedScenarioIds.includes(id))
-      ];
+      const known = new Set(state.completedScenarioIds);
+      const additions = serverCompleted.filter((id) => {
+        if (known.has(id)) return false;
+        known.add(id);
+        return true;
+      });
+      const merged = [...state.completedScenarioIds, ...additions];
       return merged.length === state.completedScenarioIds.length
         ? state
         : { ...state, completedScenarioIds: merged };
@@ -111,4 +114,15 @@ export function startProgressSyncWiring(): void {
   unsubscribe = useAuthStore.subscribe(() => {
     syncAdapterFromAuthState();
   });
+}
+
+// Tears down the auth subscription and resets module state. Guards against
+// ghost subscriptions under HMR (module re-eval would otherwise stack
+// subscribers) and lets tests reset wiring between cases.
+export function stopProgressSyncWiring(): void {
+  if (unsubscribe) {
+    unsubscribe();
+    unsubscribe = null;
+  }
+  configuredUsername = null;
 }
