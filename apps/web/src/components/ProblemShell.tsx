@@ -44,15 +44,14 @@ function DemonstrationBlock({
           setOpen((v) => !v);
           if (!open) onViewed?.();
         }}
-        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", textAlign: "left", background: "none", border: "none", padding: 0, cursor: "pointer", color: "inherit" }}
-        className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex w-full cursor-pointer items-center justify-between rounded-md border-0 bg-transparent p-0 text-left text-inherit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <h4 style={{ margin: 0 }}><BookOpen className="h-3 w-3" /> Reference</h4>
-        <span style={{ fontSize: 11, color: "var(--ink-3)" }}>{open ? "Hide" : "Show worked example"}</span>
+        <h4 className="m-0"><BookOpen className="h-3 w-3" /> Reference</h4>
+        <span className="text-[11px] text-muted-foreground">{open ? "Hide" : "Show worked example"}</span>
       </button>
       {open && (
-        <div style={{ marginTop: 8 }}>
-          <p style={{ color: "var(--ink-2)", marginBottom: 6 }}>{demonstration.caption}</p>
+        <div className="mt-2">
+          <p className="mb-1.5 text-foreground/80">{demonstration.caption}</p>
           <p>{demonstration.content}</p>
         </div>
       )}

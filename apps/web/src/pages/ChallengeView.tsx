@@ -110,6 +110,14 @@ export function ChallengeView({ modality }: ChallengeViewProps) {
     recordOutcome,
     checkDemoGate
   } = usePlayerSession(id ?? null, Boolean(scenario?.demonstration));
+  const handleValidationSuccess = useCallback((payload: { xpEarned: number }) => {
+    setDebriefState({
+      open: true,
+      xpEarned: payload.xpEarned,
+      shareUrl: window.location.href
+    });
+  }, []);
+
   const { lastValidation, handleValidateScenario } = useValidation({
     activeScenarioId: id ?? null,
     ...(modality === "slider" ? { currentChallengeValues: sliderValues } : {}),
@@ -120,14 +128,32 @@ export function ChallengeView({ modality }: ChallengeViewProps) {
     successNotice: copy.successNotice,
     duplicateNotice: "Already validated this session.",
     onValidationOutcome: recordOutcome,
-    onValidationSuccess: useCallback((payload: { xpEarned: number }) => {
-      setDebriefState({
-        open: true,
-        xpEarned: payload.xpEarned,
-        shareUrl: window.location.href
-      });
-    }, [])
+    onValidationSuccess: handleValidationSuccess
   });
+
+  const guardedValidate = useCallback(() => {
+    if (!checkDemoGate()) return;
+    handleValidateScenario();
+  }, [checkDemoGate, handleValidateScenario]);
+
+  const skipDemoAndValidate = useCallback(() => {
+    acknowledgeDemo();
+    handleValidateScenario();
+  }, [acknowledgeDemo, handleValidateScenario]);
+
+  const reviewLines = useMemo(
+    () =>
+      debriefState.open && scenario
+        ? buildReviewLines({
+            scenario,
+            modality,
+            sliderValues,
+            placements,
+            quizAnswers
+          })
+        : [],
+    [debriefState.open, scenario, modality, sliderValues, placements, quizAnswers]
+  );
 
   useEffect(() => {
     if (!id || !isScenarioId(id) || !scenario) return;
@@ -167,16 +193,6 @@ export function ChallengeView({ modality }: ChallengeViewProps) {
   const difficulty = getDifficulty(scenario.xpReward);
   const failedFeedback = lastValidation && !lastValidation.isValid ? lastValidation.feedback : [];
 
-  const guardedValidate = () => {
-    if (!checkDemoGate()) return;
-    handleValidateScenario();
-  };
-
-  const skipDemoAndValidate = () => {
-    acknowledgeDemo();
-    handleValidateScenario();
-  };
-
   const catalogEntry = id && isScenarioId(id) ? scenarioCatalog[id] : undefined;
   const targetedHint = (() => {
     if (!showTargetedHint || !catalogEntry) return null;
@@ -184,16 +200,6 @@ export function ChallengeView({ modality }: ChallengeViewProps) {
     if (!picked) return null;
     return picked.hint ?? `Focus on this objective: ${picked.objectiveLabel}`;
   })();
-
-  const reviewLines = debriefState.open
-    ? buildReviewLines({
-        scenario,
-        modality,
-        sliderValues,
-        placements,
-        quizAnswers
-      })
-    : [];
 
   return (
     <>

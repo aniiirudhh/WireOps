@@ -169,8 +169,8 @@ export const DebriefPanel = memo(function DebriefPanel({
           </button>
           {reviewOpen && (
             <ul className="space-y-1 border-t border-border px-3 py-2.5">
-              {reviewLines.map((line, i) => (
-                <li key={i} className="text-sm text-foreground/80">
+              {reviewLines.map((line) => (
+                <li key={line} className="text-sm text-foreground/80">
                   {line}
                 </li>
               ))}

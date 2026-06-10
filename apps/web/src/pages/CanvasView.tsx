@@ -317,16 +317,28 @@ export function CanvasView() {
     return picked.hint ?? `Focus on this objective: ${picked.objectiveLabel}`;
   }, [showTargetedHint, activeScenario]);
 
-  const reviewLines = debriefState.open
-    ? buildReviewLines({
-        scenario: activeScenarioCard,
-        modality,
-        scene: currentScene,
-        sliderValues: currentChallengeValues,
-        placements: currentDnDPlacements,
-        quizAnswers: currentQuizAnswers
-      })
-    : [];
+  const reviewLines = useMemo(
+    () =>
+      debriefState.open
+        ? buildReviewLines({
+            scenario: activeScenarioCard,
+            modality,
+            scene: currentScene,
+            sliderValues: currentChallengeValues,
+            placements: currentDnDPlacements,
+            quizAnswers: currentQuizAnswers
+          })
+        : [],
+    [
+      debriefState.open,
+      activeScenarioCard,
+      modality,
+      currentScene,
+      currentChallengeValues,
+      currentDnDPlacements,
+      currentQuizAnswers
+    ]
+  );
 
   // Suppress unused variable warning — xpBarMetrics is computed for potential header usage
   void xpBarMetrics;
