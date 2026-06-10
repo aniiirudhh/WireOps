@@ -130,6 +130,14 @@ function InteractiveCanvasInner({ initialScene, className, readOnly = false, onS
     return map;
   }, [deferredEdges]);
 
+  const openConfig = useCallback(
+    (nodeId: string) => {
+      if (readOnly) return;
+      setActiveNodeId(nodeId);
+    },
+    [readOnly]
+  );
+
   const [highlightedNodeId, setHighlightedNodeId] = useState<string | null>(null);
   const highlightNode = useCallback((nodeId: string) => setHighlightedNodeId(nodeId), []);
   const clearHighlight = useCallback(() => setHighlightedNodeId(null), []);
@@ -166,7 +174,7 @@ function InteractiveCanvasInner({ initialScene, className, readOnly = false, onS
           data: {
             ...node.data,
             highlighted: highlightedNodeId === node.id,
-            onOpenConfig: setActiveNodeId,
+            onOpenConfig: openConfig,
             onHighlightNode: highlightNode,
             connectedEdgeCount: edgeCountMap.get(node.id) ?? 0,
             throughput: metrics.throughput,
@@ -176,7 +184,7 @@ function InteractiveCanvasInner({ initialScene, className, readOnly = false, onS
           }
         };
       }),
-    [deferredNodes, highlightNode, highlightedNodeId, edgeCountMap, onApplyVariant]
+    [deferredNodes, highlightNode, highlightedNodeId, edgeCountMap, onApplyVariant, openConfig]
   );
 
   const renderedEdges = useMemo(

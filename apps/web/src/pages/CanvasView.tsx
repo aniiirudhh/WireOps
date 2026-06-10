@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDebounce } from "@/hooks/useDebounce";
+import { useIsMobileViewport } from "@/hooks/useMediaQuery";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   InteractiveCanvas,
@@ -47,6 +48,7 @@ export function CanvasView() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { navigateToScenario } = useScenarioNavigation();
+  const isMobileViewport = useIsMobileViewport();
 
   const username = useAuthStore((state) => state.username);
   const role = useAuthStore((state) => state.role);
@@ -489,13 +491,16 @@ export function CanvasView() {
                 <CardHeader>
                   <CardTitle className="text-base">Interactive Canvas</CardTitle>
                   <CardDescription>
-                    Drag nodes, connect services, and double-click any node to tune infra or AI/ML lifecycle settings.
+                    {isMobileViewport
+                      ? "View-only on small screens — pan and zoom to explore the architecture. Switch to a larger screen to edit."
+                      : "Drag nodes, connect services, and double-click any node to tune infra or AI/ML lifecycle settings."}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <InteractiveCanvas
                     key={canvasSeed}
                     initialScene={canvasInitialScene}
+                    readOnly={isMobileViewport}
                     onSceneChange={handleCanvasSceneChange}
                     className="h-[70vh] w-full rounded-xl border border-slate-700/70"
                   />
