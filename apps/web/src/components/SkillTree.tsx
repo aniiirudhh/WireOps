@@ -3,13 +3,20 @@ import {
   buildDomainGraph,
   computeMastery,
   topologicalOrder,
-  useScenarioStore
+  useScenarioStore,
+  useShallow
 } from "@wireops/core";
 import { scenarioCategories, type ScenarioCard } from "@wireops/scenarios";
 import { Check, Sparkles } from "lucide-react";
 import { useScenarioNavigation } from "@/hooks/useScenarioNavigation";
 
 type ChipState = "completed" | "ready" | "upcoming";
+
+const CHIP_STATE_LABEL: Record<ChipState, string> = {
+  completed: "completed",
+  ready: "suggested next",
+  upcoming: "upcoming"
+};
 
 /**
  * Per-domain skill tree (PRD 3.1). Visual guidance only — every chip is
@@ -18,7 +25,9 @@ type ChipState = "completed" | "ready" | "upcoming";
  * stable definition-order fallback on cycles.
  */
 export function SkillTree() {
-  const completedScenarioIds = useScenarioStore((s) => s.completedScenarioIds);
+  const completedScenarioIds = useScenarioStore(
+    useShallow((s) => s.completedScenarioIds)
+  );
   const { navigateToScenario } = useScenarioNavigation();
 
   const domains = useMemo(() => {
@@ -86,6 +95,7 @@ export function SkillTree() {
                     type="button"
                     onClick={() => navigateToScenario(scenario)}
                     data-state={state}
+                    aria-label={`${scenario.title} — ${CHIP_STATE_LABEL[state]}`}
                     className={
                       state === "completed"
                         ? "inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs text-primary transition-colors hover:bg-primary/20"

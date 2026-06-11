@@ -70,6 +70,24 @@ describe("topologicalOrder", () => {
     expect(order).toEqual(["a", "b", "c"]);
   });
 
+  it("breaks ties in definition order when readiness interleaves across roots", () => {
+    // Two simultaneously-ready roots (r1, r2) whose successors become ready
+    // interleaved: popping r1 frees s3 (defined late), popping r2 frees s1
+    // (defined early). A pop-time sort that is skipped on insert would emit
+    // s3 before s1; insert-time ordering must keep definition order.
+    const order = topologicalOrder(
+      buildDomainGraph([
+        scenario("r1", ["s3"]),
+        scenario("r2", ["s1", "s2"]),
+        scenario("s1"),
+        scenario("s2"),
+        scenario("s3", ["t1"]),
+        scenario("t1")
+      ])
+    );
+    expect(order).toEqual(["r1", "r2", "s1", "s2", "s3", "t1"]);
+  });
+
   it("terminates on cycles and emits every node exactly once (definition-order fallback)", () => {
     const order = topologicalOrder(
       buildDomainGraph([

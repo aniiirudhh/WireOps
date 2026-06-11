@@ -11,6 +11,8 @@ export { EvaluatorNode } from "./components/nodes/EvaluatorNode";
 export { MLOpsDeployerNode } from "./components/nodes/MLOpsDeployerNode";
 export { MonitorNode } from "./components/nodes/MonitorNode";
 
+export { useShallow } from "zustand/react/shallow";
+
 export { useAuthStore } from "./stores/useAuthStore";
 export { useProgressStore } from "./stores/useProgressStore";
 export {

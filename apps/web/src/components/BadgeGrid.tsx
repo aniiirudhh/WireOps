@@ -51,6 +51,7 @@ export function BadgeGrid() {
             <li
               key={badge.id}
               data-earned={badge.earned}
+              aria-label={`${badge.title} — ${badge.earned ? "earned" : "locked"}`}
               className={
                 badge.earned
                   ? "rounded-lg border border-primary/40 bg-primary/10 p-3"
