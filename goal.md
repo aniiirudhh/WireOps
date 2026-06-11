@@ -10,7 +10,7 @@
 |---|---|---|
 | 0 — Foundation Hardening | §6 | ✅ COMPLETE |
 | 1 — Core Loop Excellence | §7 | ✅ COMPLETE (modality-mix content backlog continues) |
-| 2 — Accounts & Progress | §8 | IN PROGRESS |
+| 2 — Accounts & Progress | §8 | ✅ COMPLETE (owner actions: remote migrations 0003+0004, RESEND env vars, legal placeholders) |
 | 3 — Engagement & Retention | §9 | not started |
 | 4 — Monetization | §10 | not started |
 | 5 — Collaboration & B2B | §11 | not started |
@@ -173,8 +173,10 @@ Branch: `feat/phase-2-accounts` (off main @ daba7cf, Phase 1 merged).
 
 > ~~⚠️ OWNER ACTION: push blocked on `workflow` scope~~ — RESOLVED: owner ran
 > `gh auth refresh -s workflow`; main + feat/phase-2-accounts pushed to origin.
-> Remaining owner action: `wrangler d1 migrations apply wireops-db --remote`
-> before next deploy (migration 0003 applied local-only).
+> Remaining owner actions before next deploy: `wrangler d1 migrations apply
+> wireops-db --remote` (migrations 0003 + 0004 applied local-only), RESEND
+> env vars for branded email, legal placeholders (OWNER_CONTACT_EMAIL +
+> governing law) in privacy/terms pages.
 
 ### 2.4 Supabase decommission (done first — unblocks "exactly one backend")
 - [x] All Supabase code deleted (5f563cd): sync adapter, client stub,
@@ -200,20 +202,45 @@ Branch: `feat/phase-2-accounts` (off main @ daba7cf, Phase 1 merged).
       one-time import capped 5000 + flagged `verified=0`
 
 ### 2.1 Auth productization
-- [ ] Branded email template + resend flow
-- [ ] Session list + "log out everywhere"; account deletion (GDPR purge +
-      export-before-delete JSON)
-- [ ] Roles server-checked (`learner`/`instructor`/`admin`)
+- [x] Branded email template + resend flow with cooldown (a937486)
+- [x] Session list + "log out everywhere"; account deletion (GDPR purge +
+      export-before-delete JSON) — 36b4b80, purge hardening d1f2a69
+      (audit-log identity + rate-limit keys), review follow-up 6f4e6e4
+- [x] Roles server-checked — 36b4b80. Note: role taxonomy stayed
+      `Developer`/`Reviewer`/`Admin` instead of PRD's learner/instructor/admin;
+      hierarchy is equivalent and keeping existing names avoided a data
+      migration on `users.role`/`sessions.role`.
 
 ### 2.3 Privacy & compliance
-- [ ] Privacy policy + ToS pages; cookie disclosure
-- [ ] Data inventory doc; PII confined to `users.email`
+- [x] Privacy policy + ToS pages; cookie disclosure (62442e0, follow-up 4595a0c:
+      export includes audit history; inventory covers sw cache).
+      **Owner TODOs: set `OWNER_CONTACT_EMAIL` and governing-law placeholders.**
+
+### CI hardening (landed during 2.1)
+- [x] Pages Functions compile gate in CI (c5e0a78, wrangler pin 46abf85) —
+      catches the `_shared` import-depth class of deploy failure fixed in 156cd60
 
 ### Phase 2 exit gate (PRD §8 acceptance)
-- [ ] Same account on two devices → identical progress within one sync cycle
-- [ ] Account deletion verifiably purges all user rows
-- [ ] Server XP ledger authoritative; tampered client totals never propagate
-- [x] Exactly one backend stack remains in the repo
+- [x] Same account on two devices → identical progress within one sync cycle —
+      `packages/auth/src/__tests__/twoDeviceConvergence.test.ts`: two
+      `createD1SyncAdapter` instances against a fake server implementing the
+      real sync semantics; A(e1,e2,s1) + B(e3,s2) converge to identical
+      ledgers {e1,e2,e3} (each once) and completions {s1,s2} in one cycle
+      per device; extra cycle is a no-op
+- [x] Account deletion verifiably purges all user rows —
+      `scripts/verify-deletion-purge.mjs` (local D1, mirrors
+      `functions/api/auth/delete-account.ts` batch): after-delete counts
+      users/sessions/login_codes/xp_events/progress/auth_rate_limits = 0,
+      audit rows anonymized (email/ip NULL, detail redacted). Run output:
+      RESULT: PURGE VERIFIED
+- [x] Server XP ledger authoritative; tampered client totals never propagate —
+      totals computed via `SUM` server-side only (`fetchServerState`,
+      `functions/api/progress/sync.ts`); `validateSyncPayload` rejects unknown
+      top-level fields incl. a `totals` field
+      (`functions/_shared/__tests__/progress.test.ts`, "rejects unknown
+      top-level fields")
+- [x] Exactly one backend stack remains in the repo (re-confirmed 2026-06-11:
+      `grep -ri supabase` over source → no matches)
 
 ## Guardrails (CLAUDE.md non-negotiables, as amended by PRD §13.1)
 

@@ -17,6 +17,8 @@ const RATE_LIMIT_WINDOW_MINUTES = 10;
 // users row CASCADE-deletes xp_events + progress (migration 0003); sessions and
 // login_codes have no FK to users, so they are deleted explicitly.
 // A retained audit entry stores only a hash of the email — no PII.
+// NOTE: scripts/verify-deletion-purge.mjs mirrors this batch SQL against a
+// local D1 database — keep both in sync when changing the statements below.
 export async function onRequestPost(context: { request: Request; env: Env }) {
   const { request, env } = context;
   if (!isAllowedOrigin(request)) {
