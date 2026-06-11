@@ -1,7 +1,8 @@
 import { memo, useState } from "react";
 import type { LevelLabel, UserRole } from "@wireops/core";
 import { XP_LEVELS, useAuthStore, useProgressStore } from "@wireops/core";
-import { ArrowLeft, ArrowRight, BarChart3, LogOut, Moon, Share2, Sun, UserCog } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ArrowLeft, ArrowRight, BarChart3, LogOut, Moon, Route, Share2, Sun, UserCog } from "lucide-react";
 import type { ThemeMode } from "@/lib/theme";
 import { AccountPanel } from "./AccountPanel";
 
@@ -82,6 +83,7 @@ export const AppHeader = memo(function AppHeader({
   onNavigateAdmin,
 }: AppHeaderProps) {
   const [accountOpen, setAccountOpen] = useState(false);
+  const navigate = useNavigate();
 
   return (
     <header className="nav">
@@ -111,6 +113,9 @@ export const AppHeader = memo(function AppHeader({
                 <BarChart3 className="h-3.5 w-3.5" /> Analytics
               </button>
             )}
+            <button className="chip ghost" onClick={() => navigate("/journey")} aria-label="Journey">
+              <Route className="h-3.5 w-3.5" /> Journey
+            </button>
             <PlayerHud />
             <button className="chip ghost" onClick={onShare} aria-label="Share URL">
               <Share2 className="h-3.5 w-3.5" /> Share

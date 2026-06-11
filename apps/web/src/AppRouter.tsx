@@ -9,6 +9,7 @@ import { ScenarioPickerPage } from "@/pages/ScenarioPickerPage";
 import { ChallengeView } from "@/pages/ChallengeView";
 import { PrivacyPage } from "@/pages/legal/PrivacyPage";
 import { TermsPage } from "@/pages/legal/TermsPage";
+import { JourneyPage } from "@/pages/JourneyPage";
 
 const AdminAnalyticsPage = lazy(() =>
   import("@/pages/AdminAnalyticsPage").then((m) => ({ default: m.AdminAnalyticsPage }))
@@ -95,6 +96,14 @@ export function AppRouter({ onGetStarted, onTryDemo, canRedirectAuthenticated }:
                   <AdminAnalyticsPage />
                 </Suspense>
               </AdminGuard>
+            }
+          />
+          <Route
+            path="/journey"
+            element={
+              <AuthGuard>
+                <JourneyPage />
+              </AuthGuard>
             }
           />
           <Route path="/privacy" element={<PrivacyPage />} />

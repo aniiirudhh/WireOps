@@ -23,6 +23,8 @@ export { useAuditStore } from "./stores/useAuditStore";
 
 export { devSimDb, type XPEventRecord, type SessionRecord, type AuditLogRecord, type AuditAction, type SystemLogEntry, type LogLevel } from "./lib/db";
 export { logger } from "./lib/logger";
+export { computeStreak, dayKeyFor, type StreakOptions, type StreakResult } from "./lib/streak";
+export { useStreak } from "./hooks/useStreak";
 export {
   acknowledgeDemonstration,
   initialPlayerSessionState,
