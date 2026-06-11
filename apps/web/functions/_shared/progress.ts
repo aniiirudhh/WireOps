@@ -193,7 +193,16 @@ function mergeProgressRow(server: ServerProgressRow | null, client: ProgressInpu
   };
 }
 
+// True when a D1 error indicates migration 0003 has not been applied (missing
+// xp_events/progress tables or columns). Callers degrade to 503 so the client
+// treats the progress backend as unavailable instead of erroring.
+function isMissingSchemaError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /no such table|no such column/i.test(message);
+}
+
 export {
+  isMissingSchemaError,
   MAX_AMOUNT_PER_EVENT,
   MAX_EVENTS_PER_REQUEST,
   MAX_GUEST_IMPORT_TOTAL_XP,

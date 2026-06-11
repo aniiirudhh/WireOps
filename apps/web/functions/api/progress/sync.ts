@@ -6,6 +6,7 @@ import {
   type Env
 } from "../../_shared/auth";
 import {
+  isMissingSchemaError,
   mergeProgressRow,
   validateSyncPayload,
   type ServerProgressRow,
@@ -135,10 +136,18 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
   const validated = validateSyncPayload(body);
   if (!validated.ok) return json({ ok: false, message: validated.message }, { status: 400 });
 
-  await applySync(env, session.email, validated.value);
-
-  // Respond with fresh server state so the client reconciles in one round trip.
-  return json({ ok: true, data: await fetchServerState(env, session.email) });
+  try {
+    await applySync(env, session.email, validated.value);
+    // Respond with fresh server state so the client reconciles in one round trip.
+    return json({ ok: true, data: await fetchServerState(env, session.email) });
+  } catch (error) {
+    if (isMissingSchemaError(error)) {
+      // Migration 0003 not applied — degrade like an unavailable endpoint so the
+      // client silently falls back to local-only mode instead of surfacing a 500.
+      return json({ ok: false, success: false, message: "progress backend not provisioned" }, { status: 503 });
+    }
+    throw error;
+  }
 }
 
 export { fetchServerState };

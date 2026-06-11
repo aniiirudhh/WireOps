@@ -7,8 +7,9 @@ interface AdminGuardProps {
 }
 
 // NOTE: This guard relies on client-side Zustand state (UI gating only).
-// It does NOT provide server-side security. Phase 2 will add D1-backed
-// policies so that cross-user data queries require a verified admin role.
+// It does NOT by itself provide security — server-side enforcement landed in
+// Phase 2 via requireRole checks in the Pages Functions (D1-backed roles), so
+// privileged API routes verify the admin role independently of this guard.
 export function AdminGuard({ children }: AdminGuardProps) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const role = useAuthStore((state) => state.role);

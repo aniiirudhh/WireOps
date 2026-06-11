@@ -16,6 +16,10 @@
 2. `pnpm build`
 3. Apply any new D1 migrations BEFORE deploying code that needs them:
    `pnpm dlx wrangler@latest d1 migrations apply wireops-db --remote`
+   **MANDATORY** — migrations MUST be applied (`wrangler d1 migrations apply
+   wireops-db --remote`) before deploying functions. The progress endpoints
+   degrade to 503 ("progress backend not provisioned") on missing schema, but
+   relying on that is a failure mode, not a deploy strategy.
 4. `pnpm deploy:cloudflare`
 5. Smoke check: login flow on production URL + `wrangler pages deployment list`.
 

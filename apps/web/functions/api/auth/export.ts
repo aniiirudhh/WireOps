@@ -1,4 +1,4 @@
-import { json, listUserSessions, requireSession, logAuthEvent, type Env } from "../../_shared/auth";
+import { isAllowedOrigin, json, listUserSessions, requireSession, logAuthEvent, type Env } from "../../_shared/auth";
 
 interface UserRow {
   email: string;
@@ -22,6 +22,9 @@ async function safeAll<T>(env: Env, sql: string, ...binds: unknown[]): Promise<T
 // Sessions are metadata only (truncated ids), never raw tokens.
 export async function onRequestGet(context: { request: Request; env: Env }) {
   const { request, env } = context;
+  if (!isAllowedOrigin(request)) {
+    return json({ ok: false, message: "Invalid request origin." }, { status: 403 });
+  }
   const auth = await requireSession(context);
   if (!auth.ok) return auth.response;
 

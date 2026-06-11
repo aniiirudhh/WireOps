@@ -5,7 +5,7 @@ import {
   requireSession,
   type Env
 } from "../../_shared/auth";
-import { validateGuestImportPayload } from "../../_shared/progress";
+import { isMissingSchemaError, validateGuestImportPayload } from "../../_shared/progress";
 
 const POST_RATE_LIMIT_MAX = 30;
 const POST_RATE_LIMIT_WINDOW_MINUTES = 10;
@@ -58,7 +58,17 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
        WHERE email = ?2 AND guest_import_done = 0`
     ).bind(now, session.email)
   ];
-  const results = await env.DB.batch(statements);
+  let results;
+  try {
+    results = await env.DB.batch(statements);
+  } catch (error) {
+    if (isMissingSchemaError(error)) {
+      // Migration 0003 not applied — degrade like an unavailable endpoint so the
+      // client silently falls back to local-only mode instead of surfacing a 500.
+      return json({ ok: false, success: false, message: "progress backend not provisioned" }, { status: 503 });
+    }
+    throw error;
+  }
 
   if ((results[results.length - 1]?.meta?.changes ?? 0) === 0) {
     return json({ ok: false, message: "Guest XP has already been imported." }, { status: 409 });

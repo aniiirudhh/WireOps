@@ -522,8 +522,9 @@ async function listUserSessions(env: Env, email: string, currentTokenHash: strin
 async function checkActionRateLimit(env: Env, key: string, max: number, windowMinutes: number) {
   await ensureRateLimitTable(env);
   const windowStart = new Date(Date.now() - windowMinutes * 60 * 1000).toISOString();
-  // Count + insert in one transactional D1 batch so concurrent requests are
-  // serialized — closes the check-then-insert race of separate statements.
+  // Count + insert in one D1 batch — a single round trip, best-effort. D1 batch
+  // does NOT provide serialized transaction isolation, so a narrow concurrent
+  // race window remains; acceptable for these coarse rate limits.
   const [countResult] = await env.DB.batch([
     env.DB.prepare(
       `SELECT COUNT(*) AS count FROM auth_rate_limits WHERE key = ?1 AND created_at >= ?2`

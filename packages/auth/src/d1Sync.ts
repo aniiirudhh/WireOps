@@ -17,9 +17,13 @@ const MAX_GUEST_IMPORT_TOTAL_XP = 5000;
 const GUEST_IMPORT_FLAG_PREFIX = "wireops-guest-import-done:";
 
 // Local Dexie xpEvents row shape (structural subset of core's XPEventRecord).
+// NOTE: createdAt here is epoch milliseconds (Dexie/local convention), while
+// SyncXpEvent.createdAt is an ISO-8601 string (wire convention). The ONLY
+// conversion point is toSyncEvent() — never mix the two representations.
 export interface LocalXpEvent {
   delta: number;
   reason: string;
+  /** Epoch milliseconds (local). Converted to ISO string only in toSyncEvent(). */
   createdAt: number;
 }
 
