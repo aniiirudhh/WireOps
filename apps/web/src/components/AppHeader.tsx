@@ -1,8 +1,9 @@
-import { memo } from "react";
+import { memo, useState } from "react";
 import type { LevelLabel, UserRole } from "@wireops/core";
 import { XP_LEVELS, useAuthStore, useProgressStore } from "@wireops/core";
-import { ArrowLeft, ArrowRight, BarChart3, LogOut, Moon, Share2, Sun } from "lucide-react";
+import { ArrowLeft, ArrowRight, BarChart3, LogOut, Moon, Share2, Sun, UserCog } from "lucide-react";
 import type { ThemeMode } from "@/lib/theme";
+import { AccountPanel } from "./AccountPanel";
 
 interface AppHeaderProps {
   theme: ThemeMode;
@@ -80,6 +81,8 @@ export const AppHeader = memo(function AppHeader({
   onBackToScenarios,
   onNavigateAdmin,
 }: AppHeaderProps) {
+  const [accountOpen, setAccountOpen] = useState(false);
+
   return (
     <header className="nav">
       <div className="brand">
@@ -112,9 +115,13 @@ export const AppHeader = memo(function AppHeader({
             <button className="chip ghost" onClick={onShare} aria-label="Share URL">
               <Share2 className="h-3.5 w-3.5" /> Share
             </button>
+            <button className="chip ghost" onClick={() => setAccountOpen(true)} aria-label="Account settings">
+              <UserCog className="h-3.5 w-3.5" /> Account
+            </button>
             <button className="chip ghost" onClick={onLogout} aria-label="Log out">
               <LogOut className="h-3.5 w-3.5" /> Logout
             </button>
+            <AccountPanel open={accountOpen} onClose={() => setAccountOpen(false)} onLoggedOut={onLogout} />
           </>
         ) : (
           <button className="btn btn-primary btn-sm" onClick={onStartLearning}>

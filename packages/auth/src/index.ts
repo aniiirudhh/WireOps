@@ -16,11 +16,34 @@ interface VerifyLoginCodeInput {
   code: string;
 }
 
+export interface SessionInfo {
+  id: string;
+  current: boolean;
+  createdAt: string | null;
+  lastSeenAt: string | null;
+  userAgent: string | null;
+  expiresAt: string;
+}
+
+export interface SessionListResult {
+  available: boolean;
+  sessions: SessionInfo[];
+}
+
+export interface AccountActionResult {
+  ok: boolean;
+  message?: string;
+}
+
 export interface AuthAdapter {
   requestLoginCode: (params: RequestLoginCodeInput) => Promise<{ ok: boolean; message?: string; data?: { code?: string } }>;
   verifyLoginCode: (params: VerifyLoginCodeInput) => Promise<{ ok: boolean; message?: string; data?: { email?: string; role?: UserRole } }>;
   logout: () => Promise<void>;
   getSession: () => Promise<{ username: string; role: UserRole } | null>;
+  listSessions: () => Promise<SessionListResult>;
+  revokeAllSessions: (params?: { includeCurrent?: boolean }) => Promise<AccountActionResult>;
+  exportData: () => Promise<unknown | null>;
+  deleteAccount: (params: { confirm: string }) => Promise<AccountActionResult>;
 }
 
 const FALLBACK_SESSION_STORAGE_KEY = "wireops-fallback-session";
@@ -106,6 +129,36 @@ async function jsonRequest<T>(
   }
 }
 
+async function jsonGetRequest<T>(path: string): Promise<JsonRequestResult<T>> {
+  if (typeof fetch === "undefined") {
+    return { ok: false, message: "Network unavailable.", endpointUnavailable: true };
+  }
+
+  try {
+    const response = await fetch(path, { credentials: "include" });
+    if (response.status === 404 || response.status === 405) {
+      return { ok: false, message: "Auth endpoints are unavailable.", endpointUnavailable: true };
+    }
+    const contentType = response.headers.get("Content-Type") ?? "";
+    const isJson = contentType.includes("application/json");
+    if (response.ok && !isJson) {
+      return { ok: false, message: "Auth endpoints are unavailable.", endpointUnavailable: true };
+    }
+    const payload = (await (isJson ? response.json() : Promise.resolve(null)).catch(() => null)) as
+      | { ok?: boolean; message?: string; data?: T }
+      | null;
+    if (!response.ok) {
+      return { ok: false, message: payload?.message ?? "Request failed." };
+    }
+    const result: JsonRequestResult<T> = { ok: Boolean(payload?.ok ?? true) };
+    if (payload?.data !== undefined) result.data = payload.data;
+    if (payload?.message !== undefined) result.message = payload.message;
+    return result;
+  } catch {
+    return { ok: false, message: "Request failed.", endpointUnavailable: true };
+  }
+}
+
 export const cloudflareAuthAdapter: AuthAdapter = {
   async requestLoginCode({ email, role }) {
     const result = await jsonRequest<{ code?: string }>("/api/auth/request-code", { email, role });
@@ -162,6 +215,40 @@ export const cloudflareAuthAdapter: AuthAdapter = {
       activeAdapter = inMemoryAuthAdapter;
       return inMemoryAuthAdapter.getSession();
     }
+  },
+  async listSessions() {
+    const result = await jsonGetRequest<{ sessions?: SessionInfo[] }>("/api/auth/sessions");
+    if (result.endpointUnavailable) {
+      return inMemoryAuthAdapter.listSessions();
+    }
+    if (!result.ok) return { available: false, sessions: [] };
+    return { available: true, sessions: result.data?.sessions ?? [] };
+  },
+  async revokeAllSessions(params) {
+    const result = await jsonRequest("/api/auth/sessions/revoke-all", {
+      includeCurrent: params?.includeCurrent === true
+    });
+    if (result.endpointUnavailable) {
+      return inMemoryAuthAdapter.revokeAllSessions(params);
+    }
+    const out: AccountActionResult = { ok: result.ok };
+    if (result.message !== undefined) out.message = result.message;
+    return out;
+  },
+  async exportData() {
+    const result = await jsonGetRequest<unknown>("/api/auth/export");
+    if (result.endpointUnavailable || !result.ok) return null;
+    return result.data ?? null;
+  },
+  async deleteAccount({ confirm }) {
+    const result = await jsonRequest("/api/auth/delete-account", { confirm });
+    if (result.endpointUnavailable) {
+      return inMemoryAuthAdapter.deleteAccount({ confirm });
+    }
+    if (result.ok) setStoredFallbackSession(null);
+    const out: AccountActionResult = { ok: result.ok };
+    if (result.message !== undefined) out.message = result.message;
+    return out;
   }
 };
 
@@ -191,6 +278,28 @@ export const inMemoryAuthAdapter: AuthAdapter = {
       username: session.email,
       role: session.role
     };
+  },
+  async listSessions() {
+    // Offline fallback has no server sessions — report unavailable, never throw.
+    return { available: false, sessions: [] };
+  },
+  async revokeAllSessions(params) {
+    // Only the local pseudo-session exists; clear it when includeCurrent is set.
+    if (params?.includeCurrent === true) {
+      setStoredFallbackSession(null);
+    }
+    return { ok: true };
+  },
+  async exportData() {
+    // No server-side data offline — export is unavailable.
+    return null;
+  },
+  async deleteAccount({ confirm }) {
+    if (confirm !== "DELETE") {
+      return { ok: false, message: 'Type "DELETE" to confirm account deletion.' };
+    }
+    setStoredFallbackSession(null);
+    return { ok: true };
   }
 };
 

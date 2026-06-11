@@ -24,6 +24,35 @@ interface SessionRow {
   role: UserRole;
   expires_at: string;
   revoked_at: string | null;
+  created_at?: string | null;
+  last_seen_at?: string | null;
+  user_agent?: string | null;
+}
+
+// Role hierarchy for server-side checks: Admin > Reviewer > Developer.
+const ROLE_RANK: Record<UserRole, number> = { Developer: 0, Reviewer: 1, Admin: 2 };
+
+// Pure check: does `actual` satisfy the `required` role (hierarchical)?
+function roleSatisfies(actual: UserRole, required: UserRole) {
+  return (ROLE_RANK[actual] ?? -1) >= (ROLE_RANK[required] ?? Number.POSITIVE_INFINITY);
+}
+
+// Short, non-reversible display id for a session — derived from the token hash,
+// never the raw token. Safe to return for OTHER sessions in the list UI.
+function displaySessionId(tokenHash: string) {
+  return tokenHash.slice(0, 12);
+}
+
+// Pure validator for the GDPR delete-account confirmation payload.
+function validateDeleteConfirmation(body: unknown): { ok: true } | { ok: false; message: string } {
+  if (typeof body !== "object" || body === null) {
+    return { ok: false, message: 'Type "DELETE" to confirm account deletion.' };
+  }
+  const confirm = (body as { confirm?: unknown }).confirm;
+  if (confirm !== "DELETE") {
+    return { ok: false, message: 'Type "DELETE" to confirm account deletion.' };
+  }
+  return { ok: true };
 }
 
 interface EmailService {
@@ -268,7 +297,14 @@ async function upsertUser(env: Env, email: string, role: UserRole) {
 }
 
 // Revoke every active session for a user (used on role change / account actions).
-async function revokeUserSessions(env: Env, email: string) {
+// Pass exceptTokenHash to keep the caller's current session alive.
+async function revokeUserSessions(env: Env, email: string, exceptTokenHash?: string) {
+  if (exceptTokenHash) {
+    await env.DB.prepare(
+      `UPDATE sessions SET revoked_at = ?1 WHERE email = ?2 AND revoked_at IS NULL AND token_hash != ?3`
+    ).bind(new Date().toISOString(), email, exceptTokenHash).run();
+    return;
+  }
   await env.DB.prepare(
     `UPDATE sessions SET revoked_at = ?1 WHERE email = ?2 AND revoked_at IS NULL`
   ).bind(new Date().toISOString(), email).run();
@@ -280,7 +316,9 @@ type AuthAuditEvent =
   | "login_success"
   | "login_failed"
   | "logout"
-  | "sessions_revoked";
+  | "sessions_revoked"
+  | "data_exported"
+  | "account_deleted";
 
 // Best-effort structured audit log — never lets logging failures break auth flows.
 async function logAuthEvent(
@@ -301,14 +339,24 @@ async function logAuthEvent(
   }
 }
 
-async function createSession(env: Env, email: string, role: UserRole) {
+async function createSession(env: Env, email: string, role: UserRole, request?: Request) {
   const token = randomToken();
   const tokenHash = await sha256(token);
+  const now = new Date().toISOString();
   const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  await env.DB.prepare(
-    `INSERT INTO sessions (token_hash, email, role, expires_at, revoked_at)
-     VALUES (?1, ?2, ?3, ?4, NULL)`
-  ).bind(tokenHash, email, role, expiresAt).run();
+  const userAgent = request?.headers.get("User-Agent")?.slice(0, 256) ?? null;
+  try {
+    await env.DB.prepare(
+      `INSERT INTO sessions (token_hash, email, role, expires_at, revoked_at, created_at, last_seen_at, user_agent)
+       VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?5, ?6)`
+    ).bind(tokenHash, email, role, expiresAt, now, userAgent).run();
+  } catch {
+    // Metadata columns (migration 0004) not applied yet — fall back to baseline shape.
+    await env.DB.prepare(
+      `INSERT INTO sessions (token_hash, email, role, expires_at, revoked_at)
+       VALUES (?1, ?2, ?3, ?4, NULL)`
+    ).bind(tokenHash, email, role, expiresAt).run();
+  }
   return { token, expiresAt };
 }
 
@@ -329,10 +377,78 @@ async function requireSession(context: { request: Request; env: Env }) {
   if (token) {
     const session = await fetchSession(context.env, token);
     if (session && !session.revoked_at && new Date(session.expires_at).getTime() >= Date.now()) {
-      return { ok: true as const, email: session.email, role: session.role };
+      // Best-effort activity timestamp — never blocks the request.
+      try {
+        await context.env.DB.prepare(
+          `UPDATE sessions SET last_seen_at = ?1 WHERE token_hash = ?2`
+        ).bind(new Date().toISOString(), session.token_hash).run();
+      } catch {
+        // last_seen_at column may not exist yet (migration 0004) — ignore
+      }
+      return {
+        ok: true as const,
+        email: session.email,
+        role: session.role,
+        tokenHash: session.token_hash
+      };
     }
   }
   return { ok: false as const, response: json({ ok: false, message: "Authentication required." }, { status: 401 }) };
+}
+
+// Resolve the session AND require a minimum role (hierarchical). 401 when
+// unauthenticated, 403 when authenticated but under-privileged.
+async function requireRole(context: { request: Request; env: Env }, required: UserRole) {
+  const auth = await requireSession(context);
+  if (!auth.ok) return auth;
+  if (!roleSatisfies(auth.role, required)) {
+    return {
+      ok: false as const,
+      response: json({ ok: false, message: "Insufficient permissions." }, { status: 403 })
+    };
+  }
+  return auth;
+}
+
+interface SessionListEntry {
+  id: string;
+  current: boolean;
+  createdAt: string | null;
+  lastSeenAt: string | null;
+  userAgent: string | null;
+  expiresAt: string;
+}
+
+// Active (non-revoked, non-expired) sessions for a user — display-safe shape:
+// ids are truncated token hashes, raw tokens are never stored or returned.
+async function listUserSessions(env: Env, email: string, currentTokenHash: string): Promise<SessionListEntry[]> {
+  const nowIso = new Date().toISOString();
+  let rows: SessionRow[];
+  try {
+    const result = await env.DB.prepare(
+      `SELECT token_hash, email, role, expires_at, revoked_at, created_at, last_seen_at, user_agent
+       FROM sessions
+       WHERE email = ?1 AND revoked_at IS NULL AND expires_at >= ?2
+       ORDER BY created_at DESC`
+    ).bind(email, nowIso).all<SessionRow>();
+    rows = result.results ?? [];
+  } catch {
+    // Migration 0004 not applied — baseline columns only.
+    const result = await env.DB.prepare(
+      `SELECT token_hash, email, role, expires_at, revoked_at
+       FROM sessions
+       WHERE email = ?1 AND revoked_at IS NULL AND expires_at >= ?2`
+    ).bind(email, nowIso).all<SessionRow>();
+    rows = result.results ?? [];
+  }
+  return rows.map((row) => ({
+    id: displaySessionId(row.token_hash),
+    current: row.token_hash === currentTokenHash,
+    createdAt: row.created_at ?? null,
+    lastSeenAt: row.last_seen_at ?? null,
+    userAgent: row.user_agent ?? null,
+    expiresAt: row.expires_at
+  }));
 }
 
 // Generic fixed-window rate limit keyed by an arbitrary string (reuses auth_rate_limits).
@@ -358,7 +474,13 @@ async function checkActionRateLimit(env: Env, key: string, max: number, windowMi
 export {
   COOKIE_NAME,
   checkActionRateLimit,
+  displaySessionId,
+  listUserSessions,
+  requireRole,
   requireSession,
+  roleSatisfies,
+  sha256,
+  validateDeleteConfirmation,
   checkRateLimit,
   clearSessionCookie,
   isAllowedOrigin,
@@ -380,4 +502,4 @@ export {
   storeLoginCode,
   upsertUser
 };
-export type { Env, UserRole };
+export type { Env, SessionListEntry, UserRole };

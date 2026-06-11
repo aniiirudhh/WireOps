@@ -20,7 +20,7 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
   }
 
   await context.env.DB.prepare(`UPDATE users SET last_login_at = ?1 WHERE email = ?2`).bind(new Date().toISOString(), email).run();
-  const session = await createSession(context.env, email, result.role);
+  const session = await createSession(context.env, email, result.role, context.request);
   await logAuthEvent(context.env, context.request, "login_success", email);
   return json(
     { ok: true, data: { email, role: result.role } },
