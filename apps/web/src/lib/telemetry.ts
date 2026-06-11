@@ -2,6 +2,12 @@
 // counts sessions and whether an uncaught error occurred in each. Errors
 // themselves are captured to the Dexie system log by main.tsx listeners.
 
+// Telemetry schema version (PRD 3.4). Stored alongside counters so future
+// shape migrations are detectable. Events are never renamed — superseded
+// events get a `_v2` suffix instead (see docs/analytics/event-taxonomy.md).
+export const TELEMETRY_SCHEMA_VERSION = 1;
+const SCHEMA_VERSION_KEY = "wireops-telemetry-schema-version";
+
 const COUNTS_KEY = "wireops-telemetry-sessions";
 
 interface SessionCounts {
@@ -32,6 +38,9 @@ function writeCounts(counts: SessionCounts) {
 let sessionErrored = false;
 
 export function initTelemetry() {
+  try {
+    localStorage.setItem(SCHEMA_VERSION_KEY, String(TELEMETRY_SCHEMA_VERSION));
+  } catch {}
   writeCounts({ ...readCounts(), total: readCounts().total + 1 });
 
   const markErrored = () => {

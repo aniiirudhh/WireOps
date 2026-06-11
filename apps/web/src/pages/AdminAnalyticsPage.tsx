@@ -4,6 +4,7 @@ import { ScenarioCompletionChart } from "@/components/admin/ScenarioCompletionCh
 import { SessionActivityTimeline } from "@/components/admin/SessionActivityTimeline";
 import { AuditLogPanel } from "@/components/admin/AuditLogPanel";
 import { SystemLogPanel } from "@/components/admin/SystemLogPanel";
+import { FunnelPanel } from "@/components/admin/FunnelPanel";
 import { BarChart3 } from "lucide-react";
 
 export function AdminAnalyticsPage() {
@@ -18,6 +19,8 @@ export function AdminAnalyticsPage() {
       </div>
 
       <AnalyticsSummaryCards />
+
+      <FunnelPanel />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <XPHistoryChart />
