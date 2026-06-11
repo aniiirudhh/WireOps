@@ -88,19 +88,34 @@ function setStoredFallbackSession(value: LocalSessionRecord | null) {
   }
 }
 
-async function jsonRequest<T>(
+type JsonRequestOptions =
+  | { method: "GET" }
+  | { method: "POST"; body: Record<string, unknown> };
+
+async function jsonHttpRequest<T>(
   path: string,
-  body: Record<string, unknown>
+  options: JsonRequestOptions
 ): Promise<JsonRequestResult<T>> {
-  if (typeof fetch === "undefined") return { ok: false, message: "Network unavailable." };
+  if (typeof fetch === "undefined") {
+    // Historical quirk preserved: GET flagged the missing runtime as
+    // endpointUnavailable, POST did not.
+    return options.method === "GET"
+      ? { ok: false, message: "Network unavailable.", endpointUnavailable: true }
+      : { ok: false, message: "Network unavailable." };
+  }
 
   try {
-    const response = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify(body)
-    });
+    const response = await fetch(
+      path,
+      options.method === "GET"
+        ? { credentials: "include" }
+        : {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify(options.body)
+          }
+    );
 
     if (response.status === 404 || response.status === 405) {
       return { ok: false, message: "Auth endpoints are unavailable.", endpointUnavailable: true };
@@ -120,7 +135,7 @@ async function jsonRequest<T>(
       return { ok: false, message: payload?.message ?? "Request failed." };
     }
 
-    const result: { ok: boolean; data?: T; message?: string } = { ok: Boolean(payload?.ok ?? true) };
+    const result: JsonRequestResult<T> = { ok: Boolean(payload?.ok ?? true) };
     if (payload?.data !== undefined) result.data = payload.data;
     if (payload?.message !== undefined) result.message = payload.message;
     return result;
@@ -129,34 +144,12 @@ async function jsonRequest<T>(
   }
 }
 
-async function jsonGetRequest<T>(path: string): Promise<JsonRequestResult<T>> {
-  if (typeof fetch === "undefined") {
-    return { ok: false, message: "Network unavailable.", endpointUnavailable: true };
-  }
+function jsonRequest<T>(path: string, body: Record<string, unknown>) {
+  return jsonHttpRequest<T>(path, { method: "POST", body });
+}
 
-  try {
-    const response = await fetch(path, { credentials: "include" });
-    if (response.status === 404 || response.status === 405) {
-      return { ok: false, message: "Auth endpoints are unavailable.", endpointUnavailable: true };
-    }
-    const contentType = response.headers.get("Content-Type") ?? "";
-    const isJson = contentType.includes("application/json");
-    if (response.ok && !isJson) {
-      return { ok: false, message: "Auth endpoints are unavailable.", endpointUnavailable: true };
-    }
-    const payload = (await (isJson ? response.json() : Promise.resolve(null)).catch(() => null)) as
-      | { ok?: boolean; message?: string; data?: T }
-      | null;
-    if (!response.ok) {
-      return { ok: false, message: payload?.message ?? "Request failed." };
-    }
-    const result: JsonRequestResult<T> = { ok: Boolean(payload?.ok ?? true) };
-    if (payload?.data !== undefined) result.data = payload.data;
-    if (payload?.message !== undefined) result.message = payload.message;
-    return result;
-  } catch {
-    return { ok: false, message: "Request failed.", endpointUnavailable: true };
-  }
+function jsonGetRequest<T>(path: string) {
+  return jsonHttpRequest<T>(path, { method: "GET" });
 }
 
 export const cloudflareAuthAdapter: AuthAdapter = {

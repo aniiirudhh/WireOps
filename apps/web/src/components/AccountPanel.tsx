@@ -51,48 +51,65 @@ export function AccountPanel({ open, onClose, onLoggedOut }: AccountPanelProps) 
     if (isBusy) return;
     setIsBusy(true);
     setErrorMessage("");
-    const result = await getAuthAdapter().revokeAllSessions();
-    setIsBusy(false);
-    if (!result.ok) {
-      setErrorMessage(result.message ?? "Could not revoke sessions.");
-      return;
+    try {
+      const result = await getAuthAdapter().revokeAllSessions();
+      if (!result.ok) {
+        setErrorMessage(result.message ?? "Could not revoke sessions.");
+        return;
+      }
+      setStatusMessage("Logged out everywhere else. This session stays active.");
+      void refreshSessions();
+    } catch {
+      setErrorMessage("Something went wrong. Please try again.");
+    } finally {
+      setIsBusy(false);
     }
-    setStatusMessage("Logged out everywhere else. This session stays active.");
-    void refreshSessions();
   };
 
   const handleExport = async () => {
     if (isBusy) return;
     setIsBusy(true);
     setErrorMessage("");
-    const data = await getAuthAdapter().exportData();
-    setIsBusy(false);
-    if (data === null) {
-      setErrorMessage("Data export is unavailable right now.");
-      return;
+    try {
+      const data = await getAuthAdapter().exportData();
+      if (data === null) {
+        setErrorMessage("Data export is unavailable right now.");
+        return;
+      }
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "wireops-data-export.json";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatusMessage("Your data export has been downloaded.");
+    } catch {
+      setErrorMessage("Something went wrong. Please try again.");
+    } finally {
+      setIsBusy(false);
     }
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "wireops-data-export.json";
-    anchor.click();
-    URL.revokeObjectURL(url);
-    setStatusMessage("Your data export has been downloaded.");
   };
 
   const handleDelete = async () => {
     if (isBusy || deleteConfirm !== "DELETE") return;
     setIsBusy(true);
     setErrorMessage("");
-    const result = await getAuthAdapter().deleteAccount({ confirm: deleteConfirm });
-    setIsBusy(false);
-    if (!result.ok) {
-      setErrorMessage(result.message ?? "Could not delete the account.");
-      return;
+    try {
+      const result = await getAuthAdapter().deleteAccount({ confirm: deleteConfirm });
+      if (!result.ok) {
+        setErrorMessage(result.message ?? "Could not delete the account.");
+        return;
+      }
+      onClose();
+      onLoggedOut();
+    } catch {
+      setErrorMessage("Something went wrong. Please try again.");
+    } finally {
+      setIsBusy(false);
     }
-    onClose();
-    onLoggedOut();
   };
 
   return (

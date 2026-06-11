@@ -117,6 +117,12 @@ async function ensureRateLimitTable(env: Env) {
   ).run();
 }
 
+// Schema-fallback guard: only treat "no such column" (migration 0004 missing)
+// as a recoverable condition — any other DB failure must propagate.
+function isMissingColumnError(error: unknown) {
+  return error instanceof Error && error.message.includes("no such column");
+}
+
 async function checkRateLimit(env: Env, request: Request, email: string) {
   await ensureRateLimitTable(env);
   const windowStart = new Date(Date.now() - RATE_LIMIT_WINDOW_MINUTES * 60 * 1000).toISOString();
@@ -362,8 +368,9 @@ async function createSession(env: Env, email: string, role: UserRole, request?: 
       `INSERT INTO sessions (token_hash, email, role, expires_at, revoked_at, created_at, last_seen_at, user_agent)
        VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?5, ?6)`
     ).bind(tokenHash, email, role, expiresAt, now, userAgent).run();
-  } catch {
+  } catch (error) {
     // Metadata columns (migration 0004) not applied yet — fall back to baseline shape.
+    if (!isMissingColumnError(error)) throw error;
     await env.DB.prepare(
       `INSERT INTO sessions (token_hash, email, role, expires_at, revoked_at)
        VALUES (?1, ?2, ?3, ?4, NULL)`
@@ -374,13 +381,36 @@ async function createSession(env: Env, email: string, role: UserRole, request?: 
 
 async function fetchSession(env: Env, token: string) {
   const tokenHash = await sha256(token);
-  return env.DB.prepare(
-    `SELECT token_hash, email, role, expires_at, revoked_at
-     FROM sessions
-     WHERE token_hash = ?1
-     ORDER BY rowid DESC
-     LIMIT 1`
-  ).bind(tokenHash).first<SessionRow>();
+  try {
+    return await env.DB.prepare(
+      `SELECT token_hash, email, role, expires_at, revoked_at, last_seen_at
+       FROM sessions
+       WHERE token_hash = ?1
+       ORDER BY rowid DESC
+       LIMIT 1`
+    ).bind(tokenHash).first<SessionRow>();
+  } catch (error) {
+    // Migration 0004 not applied — baseline columns only.
+    if (!isMissingColumnError(error)) throw error;
+    return env.DB.prepare(
+      `SELECT token_hash, email, role, expires_at, revoked_at
+       FROM sessions
+       WHERE token_hash = ?1
+       ORDER BY rowid DESC
+       LIMIT 1`
+    ).bind(tokenHash).first<SessionRow>();
+  }
+}
+
+// Only write last_seen_at when the stored value is missing or older than this —
+// avoids a D1 UPDATE on every authenticated request.
+const LAST_SEEN_THROTTLE_MS = 5 * 60 * 1000;
+
+function shouldUpdateLastSeen(lastSeenAt: string | null | undefined, now: number) {
+  if (!lastSeenAt) return true;
+  const stored = new Date(lastSeenAt).getTime();
+  if (Number.isNaN(stored)) return true;
+  return now - stored >= LAST_SEEN_THROTTLE_MS;
 }
 
 // Resolve the authenticated session from the request cookie, or a 401 JSON response.
@@ -389,13 +419,16 @@ async function requireSession(context: { request: Request; env: Env }) {
   if (token) {
     const session = await fetchSession(context.env, token);
     if (session && !session.revoked_at && new Date(session.expires_at).getTime() >= Date.now()) {
-      // Best-effort activity timestamp — never blocks the request.
-      try {
-        await context.env.DB.prepare(
-          `UPDATE sessions SET last_seen_at = ?1 WHERE token_hash = ?2`
-        ).bind(new Date().toISOString(), session.token_hash).run();
-      } catch {
-        // last_seen_at column may not exist yet (migration 0004) — ignore
+      // Best-effort activity timestamp, throttled to one write per 5 minutes —
+      // never blocks the request.
+      if (shouldUpdateLastSeen(session.last_seen_at, Date.now())) {
+        try {
+          await context.env.DB.prepare(
+            `UPDATE sessions SET last_seen_at = ?1 WHERE token_hash = ?2`
+          ).bind(new Date().toISOString(), session.token_hash).run();
+        } catch {
+          // last_seen_at column may not exist yet (migration 0004) — ignore
+        }
       }
       return {
         ok: true as const,
@@ -444,8 +477,9 @@ async function listUserSessions(env: Env, email: string, currentTokenHash: strin
        ORDER BY created_at DESC`
     ).bind(email, nowIso).all<SessionRow>();
     rows = result.results ?? [];
-  } catch {
+  } catch (error) {
     // Migration 0004 not applied — baseline columns only.
+    if (!isMissingColumnError(error)) throw error;
     const result = await env.DB.prepare(
       `SELECT token_hash, email, role, expires_at, revoked_at
        FROM sessions
