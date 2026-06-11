@@ -55,6 +55,18 @@ function validateDeleteConfirmation(body: unknown): { ok: true } | { ok: false; 
   return { ok: true };
 }
 
+// Pure: every plaintext-email rate-limit key the system can create for a user.
+// Used by GDPR account deletion to purge identity from auth_rate_limits.
+// Keep in sync with checkRateLimit + every checkActionRateLimit call site.
+function rateLimitKeysForEmail(email: string): string[] {
+  return [
+    `email:${email}`,
+    `delete-account:${email}`,
+    `progress:${email}`,
+    `progress-import:${email}`
+  ];
+}
+
 interface EmailService {
   sendLoginCode(email: string, code: string): Promise<{ ok: boolean; message?: string }>;
 }
@@ -496,6 +508,7 @@ export {
   normalizeEmail,
   normalizeRole,
   randomCode,
+  rateLimitKeysForEmail,
   readCookie,
   sendLoginCode,
   setSessionCookie,

@@ -3,6 +3,7 @@ import {
   clearSessionCookie,
   isAllowedOrigin,
   json,
+  rateLimitKeysForEmail,
   requireSession,
   sha256,
   validateDeleteConfirmation,
@@ -44,6 +45,19 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
   await env.DB.batch([
     env.DB.prepare(`DELETE FROM sessions WHERE email = ?1`).bind(auth.email),
     env.DB.prepare(`DELETE FROM login_codes WHERE email = ?1`).bind(auth.email),
+    // GDPR: anonymize prior audit rows that logged this email (code_requested,
+    // login_success, data_exported, ...). Event types are kept for ops counts;
+    // identity (email + ip_hash) is stripped.
+    env.DB.prepare(
+      `UPDATE auth_audit_log
+       SET email = NULL, ip_hash = NULL, detail = 'redacted:account_deleted'
+       WHERE email = ?1`
+    ).bind(auth.email),
+    // GDPR: purge plaintext-email rate-limit keys (exact-match, known prefixes).
+    // The delete-account key inserted for THIS request is included — the request
+    // is already authorized, so removing it is safe.
+    env.DB.prepare(`DELETE FROM auth_rate_limits WHERE key IN (?1, ?2, ?3, ?4)`)
+      .bind(...rateLimitKeysForEmail(auth.email)),
     env.DB.prepare(`DELETE FROM users WHERE email = ?1`).bind(auth.email),
     // Retained anonymized audit entry — email column intentionally NULL.
     env.DB.prepare(

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { displaySessionId, roleSatisfies, validateDeleteConfirmation } from "../auth";
+import {
+  displaySessionId,
+  rateLimitKeysForEmail,
+  roleSatisfies,
+  validateDeleteConfirmation
+} from "../auth";
 
 describe("roleSatisfies", () => {
   it("admin satisfies every role", () => {
@@ -53,5 +58,24 @@ describe("displaySessionId", () => {
     expect(id).toHaveLength(12);
     expect(hash.startsWith(id)).toBe(true);
     expect(id).not.toBe(hash);
+  });
+});
+
+describe("rateLimitKeysForEmail", () => {
+  it("covers every plaintext-email key prefix the system writes", () => {
+    const keys = rateLimitKeysForEmail("user@example.com");
+    expect(keys).toEqual([
+      "email:user@example.com",
+      "delete-account:user@example.com",
+      "progress:user@example.com",
+      "progress-import:user@example.com"
+    ]);
+  });
+
+  it("uses exact keys only — no wildcard patterns from user input", () => {
+    const keys = rateLimitKeysForEmail("a%b_c@example.com");
+    expect(keys.every((k) => k.endsWith(":a%b_c@example.com") || k.includes(":a%b_c@"))).toBe(true);
+    expect(keys).toHaveLength(4);
+    expect(keys.every((k) => !k.includes("LIKE"))).toBe(true);
   });
 });
