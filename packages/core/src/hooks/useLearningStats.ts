@@ -13,7 +13,11 @@ export function useLearningStats(): { stats: LearningStats | null; isLoading: bo
   const [stats, setStats] = useState<LearningStats | null>(null);
 
   useEffect(() => {
-    const subscription = liveQuery(() => devSimDb.validationAttempts.toArray()).subscribe({
+    // Newest 2000 rows only — matches the write-side cap so the full table
+    // never loads into memory. computeLearningStats re-sorts ascending itself.
+    const subscription = liveQuery(() =>
+      devSimDb.validationAttempts.orderBy("createdAt").reverse().limit(2000).toArray()
+    ).subscribe({
       next: (attempts) => setStats(computeLearningStats(attempts)),
       error: () => setStats(computeLearningStats([]))
     });

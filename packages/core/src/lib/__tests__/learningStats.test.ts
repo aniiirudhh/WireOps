@@ -68,6 +68,11 @@ describe("computeLearningStats", () => {
     expect(even.perScenario.get("s1")?.medianTimeToValidateMs).toBe(200);
   });
 
+  it("computes median time to validate for a single attempt", () => {
+    const single = computeLearningStats([attempt({ createdAt: 1, durationMs: 150 })]);
+    expect(single.perScenario.get("s1")?.medianTimeToValidateMs).toBe(150);
+  });
+
   it("ranks weakest objectives by unmet count with scenario context, capped", () => {
     const rows = [
       attempt({ createdAt: 1, unmetObjectiveIds: ["a", "b"] }),

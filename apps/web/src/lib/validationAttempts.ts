@@ -9,6 +9,24 @@ import { devSimDb, getScenarioDefinition, type ScenarioValidationResult } from "
  * devices into local Dexie, so the Journey analytics reading LOCAL data work
  * for both guests and account holders.
  */
+const MAX_ATTEMPT_ROWS = 2000;
+
+/** Prune oldest attempts beyond the cap. Fire-and-forget; never throws. */
+async function trimValidationAttempts(): Promise<void> {
+  try {
+    const count = await devSimDb.validationAttempts.count();
+    if (count > MAX_ATTEMPT_ROWS) {
+      const oldest = await devSimDb.validationAttempts
+        .orderBy("createdAt")
+        .limit(count - MAX_ATTEMPT_ROWS)
+        .primaryKeys();
+      await devSimDb.validationAttempts.bulkDelete(oldest);
+    }
+  } catch {
+    // Analytics capture must never disturb the validation flow.
+  }
+}
+
 export function recordValidationAttempt(input: {
   scenarioId: string;
   result: ScenarioValidationResult;
@@ -33,6 +51,7 @@ export function recordValidationAttempt(input: {
         durationMs,
         createdAt: now
       })
+      .then(() => trimValidationAttempts())
       .catch(() => {
         // Analytics capture must never disturb the validation flow.
       });
