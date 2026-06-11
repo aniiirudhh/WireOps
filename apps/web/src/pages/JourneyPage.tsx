@@ -1,10 +1,12 @@
 import { BadgeGrid } from "@/components/BadgeGrid";
+import { LearningStatsCard } from "@/components/LearningStatsCard";
 import { SkillTree } from "@/components/SkillTree";
 import { StreakCard } from "@/components/StreakCard";
 
 /**
- * Journey page (PRD 3.1). Retention surfaces: daily streak, per-domain skill
- * tree (visual guidance only — nothing is hard-locked), and badges.
+ * Journey page (PRD 3.1 + 3.3). Retention surfaces: daily streak, per-domain
+ * skill tree (visual guidance only — nothing is hard-locked), badges, and
+ * learning analytics derived from locally persisted validation attempts.
  */
 export function JourneyPage() {
   return (
@@ -16,6 +18,7 @@ export function JourneyPage() {
         </p>
       </div>
       <StreakCard />
+      <LearningStatsCard />
       <BadgeGrid />
       <SkillTree />
     </main>

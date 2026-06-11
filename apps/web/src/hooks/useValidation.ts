@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   isScenarioId,
   useAuditStore,
@@ -10,6 +10,7 @@ import {
 import { SCENARIOS } from "@wireops/scenarios";
 import { getSceneSignals } from "@/lib/sceneSignals";
 import { trackEvent } from "@/lib/telemetry";
+import { recordValidationAttempt } from "@/lib/validationAttempts";
 
 interface ValidationSuccessPayload {
   xpEarned: number;
@@ -93,6 +94,13 @@ export function useValidation({
   const [validationNotice, setValidationNotice] = useState("");
   const [lastAwardedScenarioId, setLastAwardedScenarioId] = useState<string | null>(null);
 
+  // Scenario-start timestamp for time-to-validate analytics (PRD 3.3).
+  // Reset whenever the active scenario changes; read-only at validate time.
+  const scenarioStartedAtRef = useRef<number | null>(null);
+  useEffect(() => {
+    scenarioStartedAtRef.current = activeScenarioId ? Date.now() : null;
+  }, [activeScenarioId]);
+
   useEffect(() => {
     if (!isScenarioId(activeScenarioId)) return;
     setActiveScenario(activeScenarioId);
@@ -140,6 +148,14 @@ export function useValidation({
         currentQuizAnswers
       ),
       commit: true
+    });
+
+    // Passive analytics capture (PRD 3.3): observe-only, after the validation
+    // pipeline resolved, outside XP logic; never throws into this handler.
+    recordValidationAttempt({
+      scenarioId: activeScenarioId,
+      result,
+      startedAt: scenarioStartedAtRef.current
     });
 
     onValidationOutcome?.(result.isValid);

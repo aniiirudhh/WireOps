@@ -44,12 +44,30 @@ export interface SystemLogEntry {
   createdAt: number;
 }
 
+/**
+ * One committed validation attempt (PRD 3.3 learning analytics). Written
+ * observe-only from the web validation path — never from XP logic. Local-only
+ * table: the Phase 2 sync layer converges the xp_events ledger across devices
+ * into local Dexie, so Journey analytics reading LOCAL data serves both guest
+ * and account holders without a server round trip.
+ */
+export interface ValidationAttemptRecord {
+  id?: number;
+  scenarioId: string;
+  isValid: boolean;
+  unmetObjectiveIds: string[];
+  /** Time from scenario load/start to this validate click. */
+  durationMs: number;
+  createdAt: number;
+}
+
 class DevSimDexie extends Dexie {
   xpEvents!: Table<XPEventRecord, number>;
   savedCanvases!: Table<SavedCanvasRecord, string>;
   sessions!: Table<SessionRecord, number>;
   auditLog!: Table<AuditLogRecord, number>;
   systemLog!: Table<SystemLogEntry, number>;
+  validationAttempts!: Table<ValidationAttemptRecord, number>;
 
   constructor() {
     super("wireops-db");
@@ -78,6 +96,17 @@ class DevSimDexie extends Dexie {
       sessions: "++id,username,sessionId,createdAt",
       auditLog: "++id,username,action,createdAt",
       systemLog: "++id,level,context,createdAt"
+    });
+
+    // v5 is purely additive (new table only) so the upgrade path is a no-op
+    // for existing stores — Dexie migrates v1-v4 data untouched.
+    this.version(5).stores({
+      xpEvents: "++id,createdAt,reason",
+      savedCanvases: "id,updatedAt,name",
+      sessions: "++id,username,sessionId,createdAt",
+      auditLog: "++id,username,action,createdAt",
+      systemLog: "++id,level,context,createdAt",
+      validationAttempts: "++id,scenarioId,createdAt"
     });
   }
 }

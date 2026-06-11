@@ -23,10 +23,13 @@ export {
 export { useSessionStore } from "./stores/useSessionStore";
 export { useAuditStore } from "./stores/useAuditStore";
 
-export { devSimDb, type XPEventRecord, type SessionRecord, type AuditLogRecord, type AuditAction, type SystemLogEntry, type LogLevel } from "./lib/db";
+export { devSimDb, type XPEventRecord, type SessionRecord, type AuditLogRecord, type AuditAction, type SystemLogEntry, type LogLevel, type ValidationAttemptRecord } from "./lib/db";
+export { computeLearningStats, type LearningStats, type ScenarioAttemptStats, type WeakObjective, type ValidationTrend } from "./lib/learningStats";
+export { getScenarioDefinition } from "./stores/scenarioRegistry";
 export { logger } from "./lib/logger";
 export { computeStreak, dayKeyFor, type StreakOptions, type StreakResult } from "./lib/streak";
 export { useStreak } from "./hooks/useStreak";
+export { useLearningStats } from "./hooks/useLearningStats";
 export {
   buildDomainGraph,
   topologicalOrder,
