@@ -6,7 +6,7 @@ import {
   requireSession,
   revokeUserSessions,
   type Env
-} from "../../../../_shared/auth";
+} from "../../../_shared/auth";
 
 // POST /api/auth/sessions/revoke-all — "log out everywhere".
 // Default: revokes every session except the current one.

@@ -1,4 +1,4 @@
-import { fetchSession, json, readCookie, type Env } from "../../../_shared/auth";
+import { fetchSession, json, readCookie, type Env } from "../../_shared/auth";
 
 export async function onRequestGet(context: { request: Request; env: Env }) {
   const token = readCookie(context.request, "wireops_session");

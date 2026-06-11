@@ -1,4 +1,4 @@
-import { clearSessionCookie, isAllowedOrigin, json, logAuthEvent, readCookie, type Env } from "../../../_shared/auth";
+import { clearSessionCookie, isAllowedOrigin, json, logAuthEvent, readCookie, type Env } from "../../_shared/auth";
 
 export async function onRequestPost(context: { request: Request; env: Env }) {
   if (!isAllowedOrigin(context.request)) {

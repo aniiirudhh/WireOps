@@ -1,4 +1,4 @@
-import { createSession, consumeLoginCode, isAllowedOrigin, json, logAuthEvent, normalizeEmail, setSessionCookie, type Env } from "../../../_shared/auth";
+import { createSession, consumeLoginCode, isAllowedOrigin, json, logAuthEvent, normalizeEmail, setSessionCookie, type Env } from "../../_shared/auth";
 
 export async function onRequestPost(context: { request: Request; env: Env }) {
   if (!isAllowedOrigin(context.request)) {

@@ -11,7 +11,7 @@ import {
   storeLoginCode,
   upsertUser,
   type Env
-} from "../../../_shared/auth";
+} from "../../_shared/auth";
 
 export async function onRequestPost(context: { request: Request; env: Env }) {
   if (!isAllowedOrigin(context.request)) {

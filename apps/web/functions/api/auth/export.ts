@@ -1,4 +1,4 @@
-import { json, listUserSessions, requireSession, logAuthEvent, type Env } from "../../../_shared/auth";
+import { json, listUserSessions, requireSession, logAuthEvent, type Env } from "../../_shared/auth";
 
 interface UserRow {
   email: string;

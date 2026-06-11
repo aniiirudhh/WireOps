@@ -1,4 +1,4 @@
-import { json, listUserSessions, requireSession, type Env } from "../../../../_shared/auth";
+import { json, listUserSessions, requireSession, type Env } from "../../../_shared/auth";
 
 // GET /api/auth/sessions — active sessions for the signed-in user.
 // Session ids are truncated token hashes; raw tokens are never returned.

@@ -4,13 +4,13 @@ import {
   json,
   requireSession,
   type Env
-} from "../../../_shared/auth";
+} from "../../_shared/auth";
 import {
   mergeProgressRow,
   validateSyncPayload,
   type ServerProgressRow,
   type SyncPayload
-} from "../../../_shared/progress";
+} from "../../_shared/progress";
 
 const POST_RATE_LIMIT_MAX = 30;
 const POST_RATE_LIMIT_WINDOW_MINUTES = 10;

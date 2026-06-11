@@ -7,7 +7,7 @@ import {
   sha256,
   validateDeleteConfirmation,
   type Env
-} from "../../../_shared/auth";
+} from "../../_shared/auth";
 
 const RATE_LIMIT_MAX = 5;
 const RATE_LIMIT_WINDOW_MINUTES = 10;
