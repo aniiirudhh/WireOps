@@ -10,7 +10,9 @@ interface AuthState {
   isLoginModalOpen: boolean;
   openLoginModal: () => void;
   closeLoginModal: () => void;
-  requestLoginCode: (input: { email: string; role: UserRole }) => Promise<{ ok: boolean; message?: string; data?: { code?: string } }>;
+  requestLoginCode: (
+    input: { email: string; role: UserRole }
+  ) => Promise<{ ok: boolean; message?: string; data?: { code?: string; retryAfterSeconds?: number } }>;
   verifyLoginCode: (input: { email: string; code: string }) => Promise<{ ok: boolean; message?: string; data?: { email?: string; role?: UserRole } }>;
   setRole: (role: UserRole) => void;
   startGuestSession: () => void;

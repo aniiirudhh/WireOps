@@ -27,7 +27,17 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
   const rateLimit = await checkRateLimit(context.env, context.request, email);
   if (!rateLimit.ok) {
     await logAuthEvent(context.env, context.request, "code_rate_limited", email);
-    return json({ ok: false, message: rateLimit.message }, { status: 429 });
+    return json(
+      {
+        ok: false,
+        message: rateLimit.message,
+        data: { retryAfterSeconds: rateLimit.retryAfterSeconds }
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rateLimit.retryAfterSeconds) }
+      }
+    );
   }
 
   const role = normalizeRole(body?.role);

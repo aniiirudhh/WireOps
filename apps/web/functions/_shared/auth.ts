@@ -1,3 +1,5 @@
+import { CODE_TTL_MINUTES, renderLoginCodeEmail } from "./emailTemplate";
+
 type UserRole = "Developer" | "Reviewer" | "Admin";
 
 interface Env {
@@ -71,7 +73,6 @@ interface EmailService {
   sendLoginCode(email: string, code: string): Promise<{ ok: boolean; message?: string }>;
 }
 
-const CODE_TTL_MINUTES = 10;
 const SESSION_TTL_DAYS = 7;
 const COOKIE_NAME = "wireops_session";
 const RATE_LIMIT_WINDOW_MINUTES = 10;
@@ -140,8 +141,29 @@ async function checkRateLimit(env: Env, request: Request, email: string) {
      WHERE created_at >= ?3`
   ).bind(emailKey, ipKey, windowStart).first<{ email_count: number | null; ip_count: number | null }>();
 
-  if ((counts?.email_count ?? 0) >= RATE_LIMIT_MAX_PER_EMAIL || (counts?.ip_count ?? 0) >= RATE_LIMIT_MAX_PER_IP) {
-    return { ok: false as const, message: "Too many code requests. Try again later." };
+  const emailLimited = (counts?.email_count ?? 0) >= RATE_LIMIT_MAX_PER_EMAIL;
+  const ipLimited = (counts?.ip_count ?? 0) >= RATE_LIMIT_MAX_PER_IP;
+  if (emailLimited || ipLimited) {
+    // Retry hint: the window reopens when the oldest row for the limited key
+    // ages out. Best-effort — falls back to the full window on query failure.
+    let retryAfterSeconds = RATE_LIMIT_WINDOW_MINUTES * 60;
+    try {
+      const limitedKey = emailLimited ? emailKey : ipKey;
+      const oldest = await env.DB.prepare(
+        `SELECT MIN(created_at) AS oldest FROM auth_rate_limits WHERE key = ?1 AND created_at >= ?2`
+      ).bind(limitedKey, windowStart).first<{ oldest: string | null }>();
+      if (oldest?.oldest) {
+        const reopensAt = new Date(oldest.oldest).getTime() + RATE_LIMIT_WINDOW_MINUTES * 60 * 1000;
+        retryAfterSeconds = Math.max(1, Math.ceil((reopensAt - Date.now()) / 1000));
+      }
+    } catch {
+      // keep full-window fallback
+    }
+    return {
+      ok: false as const,
+      message: "Too many code requests. Try again later.",
+      retryAfterSeconds
+    };
   }
 
   const now = new Date().toISOString();
@@ -241,8 +263,7 @@ function createResendEmailService(env: Env): EmailService {
         body: JSON.stringify({
           from: env.AUTH_FROM_EMAIL,
           to: email,
-          subject: "Your WireOps login code",
-          text: `Your WireOps login code is ${code}. It expires in ${CODE_TTL_MINUTES} minutes.`
+          ...renderLoginCodeEmail(code)
         })
       });
 
@@ -518,6 +539,7 @@ async function checkActionRateLimit(env: Env, key: string, max: number, windowMi
 }
 
 export {
+  CODE_TTL_MINUTES,
   COOKIE_NAME,
   checkActionRateLimit,
   displaySessionId,

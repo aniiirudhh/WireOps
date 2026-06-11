@@ -1,7 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowRight, Lock, Mail, ShieldCheck } from "lucide-react";
 import { useAuthStore, useAuditStore, type UserRole } from "@wireops/core";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  formatRateLimitMessage,
+  resolveCooldownSeconds,
+  useResendCooldown
+} from "@/hooks/useResendCooldown";
 
 interface AuthChoiceModalProps {
   open: boolean;
@@ -24,18 +29,14 @@ export function AuthChoiceModal({ open, onClose, onSaveSuccess, onContinue }: Au
   const [isVerifying, setIsVerifying] = useState(false);
   const [isContinuing, setIsContinuing] = useState(false);
   const [isVerified, setIsVerified] = useState(false);
+  // Track whether a code was already requested so the button reads "Resend code".
+  const [codeRequested, setCodeRequested] = useState(false);
   // Client-side throttle: block code re-requests for 30s to curb spam/abuse.
-  const [cooldown, setCooldown] = useState(0);
-
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
-    return () => clearTimeout(t);
-  }, [cooldown]);
+  const { remaining: cooldown, isCoolingDown, start: startCooldown } = useResendCooldown();
 
   const canRequestCode = useMemo(
-    () => email.trim().includes("@") && cooldown === 0,
-    [email, cooldown]
+    () => email.trim().includes("@") && !isCoolingDown,
+    [email, isCoolingDown]
   );
   const canVerify = useMemo(() => isVerified || code.trim().length >= 4, [code, isVerified]);
 
@@ -54,7 +55,15 @@ export function AuthChoiceModal({ open, onClose, onSaveSuccess, onContinue }: Au
     setIsSendingCode(false);
 
     if (!result.ok) {
-      setError(result.message ?? "Could not send code.");
+      const retryAfterSeconds = result.data?.retryAfterSeconds;
+      if (typeof retryAfterSeconds === "number") {
+        // Rate-limited: show a friendly wait message and hold the cooldown
+        // until the server window reopens.
+        setError(formatRateLimitMessage(retryAfterSeconds));
+        startCooldown(resolveCooldownSeconds(retryAfterSeconds));
+      } else {
+        setError(result.message ?? "Could not send code.");
+      }
       setSuccessMessage("");
       setIsVerified(false);
       return;
@@ -62,7 +71,8 @@ export function AuthChoiceModal({ open, onClose, onSaveSuccess, onContinue }: Au
 
     setRole(derivedRole);
     setError("");
-    setCooldown(30);
+    setCodeRequested(true);
+    startCooldown();
     setSuccessMessage("Code sent. Check your inbox, then verify to continue.");
   };
 
@@ -150,7 +160,13 @@ export function AuthChoiceModal({ open, onClose, onSaveSuccess, onContinue }: Au
               disabled={!canRequestCode || isSendingCode || isVerifying}
               onClick={() => void handleRequestCode()}
             >
-              {isSendingCode ? "Sending..." : cooldown > 0 ? `Resend in ${cooldown}s` : "Send code"}
+              {isSendingCode
+                ? "Sending..."
+                : isCoolingDown
+                  ? `Resend in ${cooldown}s`
+                  : codeRequested
+                    ? "Resend code"
+                    : "Send code"}
             </button>
             <button
               className={`btn ${canVerify ? "btn-primary" : ""}`}

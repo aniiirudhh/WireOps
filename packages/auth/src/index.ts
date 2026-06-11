@@ -36,7 +36,9 @@ export interface AccountActionResult {
 }
 
 export interface AuthAdapter {
-  requestLoginCode: (params: RequestLoginCodeInput) => Promise<{ ok: boolean; message?: string; data?: { code?: string } }>;
+  requestLoginCode: (
+    params: RequestLoginCodeInput
+  ) => Promise<{ ok: boolean; message?: string; data?: { code?: string; retryAfterSeconds?: number } }>;
   verifyLoginCode: (params: VerifyLoginCodeInput) => Promise<{ ok: boolean; message?: string; data?: { email?: string; role?: UserRole } }>;
   logout: () => Promise<void>;
   getSession: () => Promise<{ username: string; role: UserRole } | null>;
@@ -132,7 +134,10 @@ async function jsonHttpRequest<T>(
       | { ok?: boolean; message?: string; data?: T }
       | null;
     if (!response.ok) {
-      return { ok: false, message: payload?.message ?? "Request failed." };
+      const failure: JsonRequestResult<T> = { ok: false, message: payload?.message ?? "Request failed." };
+      // Error payloads may carry structured hints (e.g. retryAfterSeconds on 429).
+      if (payload?.data !== undefined) failure.data = payload.data;
+      return failure;
     }
 
     const result: JsonRequestResult<T> = { ok: Boolean(payload?.ok ?? true) };
@@ -154,12 +159,12 @@ function jsonGetRequest<T>(path: string) {
 
 export const cloudflareAuthAdapter: AuthAdapter = {
   async requestLoginCode({ email, role }) {
-    const result = await jsonRequest<{ code?: string }>("/api/auth/request-code", { email, role });
+    const result = await jsonRequest<{ code?: string; retryAfterSeconds?: number }>("/api/auth/request-code", { email, role });
     if (result.endpointUnavailable) {
       activeAdapter = inMemoryAuthAdapter;
       return inMemoryAuthAdapter.requestLoginCode({ email, role });
     }
-    const out: { ok: boolean; message?: string; data?: { code?: string } } = { ok: result.ok };
+    const out: { ok: boolean; message?: string; data?: { code?: string; retryAfterSeconds?: number } } = { ok: result.ok };
     if (result.message !== undefined) out.message = result.message;
     if (result.data !== undefined) out.data = result.data;
     return out;
