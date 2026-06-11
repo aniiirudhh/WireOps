@@ -62,7 +62,8 @@ export function PrivacyPage() {
       <ul>
         <li>
           <strong>Export</strong> — open the Account panel and choose “Export my data” to download
-          everything we hold about you.
+          everything we hold about you, including your account details, sessions, progress, XP
+          events, and auth event history.
         </li>
         <li>
           <strong>Deletion</strong> — open the Account panel and choose “Delete account”. Your

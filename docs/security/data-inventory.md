@@ -31,6 +31,7 @@ usage in `apps/web/src` and `packages`.
 | Fallback session | localStorage `wireops-fallback-session` | Offline/no-backend auth fallback | User-cleared / cleared on logout | Username/email if signed in |
 | Guest import flag | localStorage `wireops-guest-import-done:<username>` (`d1Sync.ts`) | One-time guest→account progress import marker | User-cleared | Username only |
 | Zustand persisted stores | localStorage `wireops-progress`, `wireops-auth`, `wireops-scenarios` etc. | UI/progress state persistence | User-cleared | Auth store holds username/email |
+| App shell + hashed assets | Cache API `wireops-v2` (service worker) | Offline support | Until SW update or user clears site data | No |
 
 ## Cookies
 

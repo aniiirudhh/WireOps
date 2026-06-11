@@ -40,6 +40,12 @@ export async function onRequestGet(context: { request: Request; env: Env }) {
     `SELECT scenario_id, completed, attempt_count, completed_at, updated_at FROM progress WHERE user_id = ?1`,
     auth.email
   );
+  // Audit history for portability — ip_hash deliberately excluded, email implicit.
+  const auditEvents = await safeAll(
+    env,
+    `SELECT event, detail, created_at FROM auth_audit_log WHERE email = ?1 ORDER BY created_at`,
+    auth.email
+  );
 
   await logAuthEvent(env, request, "data_exported", auth.email);
 
@@ -51,7 +57,8 @@ export async function onRequestGet(context: { request: Request; env: Env }) {
         user: user ?? { email: auth.email, role: auth.role },
         sessions,
         xpEvents,
-        progress
+        progress,
+        auditEvents
       }
     },
     { headers: { "Content-Disposition": 'attachment; filename="wireops-data-export.json"' } }
