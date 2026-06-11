@@ -29,6 +29,10 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Pages Functions compile
+        run: pnpm exec wrangler pages functions build --outdir=/tmp/fnbuild
+        working-directory: apps/web
+
       - name: Bundle budget
         run: node scripts/check-bundle-budget.mjs
 
