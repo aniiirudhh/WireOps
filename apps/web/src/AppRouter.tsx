@@ -98,14 +98,10 @@ export function AppRouter({ onGetStarted, onTryDemo, canRedirectAuthenticated }:
               </AdminGuard>
             }
           />
-          <Route
-            path="/journey"
-            element={
-              <AuthGuard>
-                <JourneyPage />
-              </AuthGuard>
-            }
-          />
+          {/* Unguarded: journey reads only local Dexie (xpEvents) — safe for
+              guests and authenticated users alike. Guarding it caused deep
+              links to redirect before the guest-session mount effect ran. */}
+          <Route path="/journey" element={<JourneyPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

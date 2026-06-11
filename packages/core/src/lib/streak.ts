@@ -54,15 +54,27 @@ const TOKEN_HOLD_CAP = 2;
 const ACTIVE_DAYS_PER_TOKEN = 7;
 const MS_PER_DAY = 86_400_000;
 
-/** Format a timestamp as a YYYY-MM-DD calendar day key in the given timezone. */
-export function dayKeyFor(timeMs: number, timeZone: string): string {
+// Intl.DateTimeFormat construction is expensive (~ms); cache one formatter per
+// timezone. Bounded in practice: a session sees at most a handful of zones.
+const formatterCache = new Map<string, Intl.DateTimeFormat>();
+
+function formatterFor(timeZone: string): Intl.DateTimeFormat {
+  const cached = formatterCache.get(timeZone);
+  if (cached) return cached;
   // en-CA reliably yields YYYY-MM-DD.
-  return new Intl.DateTimeFormat("en-CA", {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit"
-  }).format(new Date(timeMs));
+  });
+  formatterCache.set(timeZone, formatter);
+  return formatter;
+}
+
+/** Format a timestamp as a YYYY-MM-DD calendar day key in the given timezone. */
+export function dayKeyFor(timeMs: number, timeZone: string): string {
+  return formatterFor(timeZone).format(new Date(timeMs));
 }
 
 /** Exact calendar-day difference between two YYYY-MM-DD keys (b - a). */

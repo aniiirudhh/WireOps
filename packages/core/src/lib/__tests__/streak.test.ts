@@ -160,6 +160,28 @@ describe("computeStreak", () => {
     expect(computeStreak(events, opts)).toEqual(computeStreak([...events], { ...opts }));
   });
 
+  it("gap between day 6 and 7 with zero tokens breaks the run; token earned at cumulative day 7 is not retroactive", () => {
+    // Days 1-6 consecutive, miss one day, then day 7. No token exists when the
+    // gap is evaluated; the token earned upon reaching the 7th cumulative
+    // active day must NOT retroactively cover the earlier gap.
+    const days = [
+      "2026-06-01",
+      "2026-06-02",
+      "2026-06-03",
+      "2026-06-04",
+      "2026-06-05",
+      "2026-06-06",
+      // 2026-06-07 missed — no tokens available yet
+      "2026-06-08"
+    ];
+    const r = run(days, "2026-06-08");
+    expect(r.current).toBe(1); // run broke at the gap, restarted on day 7
+    expect(r.longest).toBe(6);
+    expect(r.freezeTokensEarned).toBe(1); // earned at 7th cumulative active day
+    expect(r.freezeTokensUsed).toBe(0); // never spent retroactively
+    expect(r.freezeTokensAvailable).toBe(1);
+  });
+
   describe("timezone day boundaries", () => {
     it("buckets the same instant into different days per timezone", () => {
       // 2026-06-10T03:30:00Z = 06-09 23:30 in NY, 06-10 09:00 in Kolkata.

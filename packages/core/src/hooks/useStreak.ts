@@ -24,13 +24,14 @@ export function useStreak(): StreakResult & { isLoading: boolean } {
 
   useEffect(() => {
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const subscription = liveQuery(() =>
-      devSimDb.xpEvents.orderBy("createdAt").keys()
-    ).subscribe({
-      next: (keys) => {
-        const times = (keys as unknown[]).filter(
-          (k): k is number => typeof k === "number"
-        );
+    // Note: .orderBy("createdAt").keys() would also return createdAt values
+    // (Dexie returns the index keys for secondary-index iteration), but
+    // .toArray() + map is unambiguous and survives schema/index changes.
+    const subscription = liveQuery(() => devSimDb.xpEvents.toArray()).subscribe({
+      next: (events) => {
+        const times = events
+          .map((e) => e.createdAt)
+          .filter((t): t is number => typeof t === "number");
         setResult(computeStreak(times, { timeZone, now: Date.now() }));
       },
       error: () => setResult(EMPTY)
