@@ -171,10 +171,10 @@ Attack order per recommendation: 0.x numbers below = PRD epic numbers.
 
 Branch: `feat/phase-2-accounts` (off main @ daba7cf, Phase 1 merged).
 
-> ⚠️ OWNER ACTION: `git push origin main` was rejected — the GitHub OAuth token
-> lacks the `workflow` scope (CI workflow file in the diff). Run
-> `gh auth refresh -h github.com -s workflow`, then `git push origin main`.
-> Local main already contains the Phase 1 merge.
+> ~~⚠️ OWNER ACTION: push blocked on `workflow` scope~~ — RESOLVED: owner ran
+> `gh auth refresh -s workflow`; main + feat/phase-2-accounts pushed to origin.
+> Remaining owner action: `wrangler d1 migrations apply wireops-db --remote`
+> before next deploy (migration 0003 applied local-only).
 
 ### 2.4 Supabase decommission (done first — unblocks "exactly one backend")
 - [x] All Supabase code deleted (5f563cd): sync adapter, client stub,
