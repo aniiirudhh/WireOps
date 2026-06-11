@@ -43,6 +43,7 @@ import { useScenarioNavigation } from "@/hooks/useScenarioNavigation";
 import { buildReviewLines } from "@/lib/reviewSnapshot";
 import { encodeScene, decodeScene } from "@/lib/sceneShare";
 import { getSceneSignals } from "@/lib/sceneSignals";
+import { getScenarioRecommendation } from "@/lib/recommendation";
 
 export function CanvasView() {
   const { id } = useParams<{ id: string }>();
@@ -117,6 +118,15 @@ export function CanvasView() {
   const activeScenarioCard = useMemo(
     () => SCENARIOS.find((s) => s.id === activeScenarioId),
     [activeScenarioId]
+  );
+
+  const completedScenarioIds = useScenarioStore((state) => state.completedScenarioIds);
+  const recommendation = useMemo(
+    () =>
+      debriefState.open && activeScenarioId
+        ? getScenarioRecommendation(completedScenarioIds, activeScenarioId)
+        : null,
+    [debriefState.open, activeScenarioId, completedScenarioIds]
   );
 
   const {
@@ -437,6 +447,15 @@ export function CanvasView() {
               username={username}
               shareUrl={debriefState.shareUrl}
               reviewLines={reviewLines}
+              recommendation={
+                recommendation
+                  ? {
+                      title: recommendation.scenario.title,
+                      reason: recommendation.reasonText,
+                      onGo: () => navigateToScenario(recommendation.scenario),
+                    }
+                  : undefined
+              }
               onNextScenario={
                 activeScenarioCard?.integration?.connects_to?.length
                   ? () => {

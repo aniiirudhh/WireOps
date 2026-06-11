@@ -20,6 +20,7 @@ import { useValidation } from "@/hooks/useValidation";
 import { usePlayerSession } from "@/hooks/usePlayerSession";
 import { useScenarioNavigation } from "@/hooks/useScenarioNavigation";
 import { buildReviewLines } from "@/lib/reviewSnapshot";
+import { getScenarioRecommendation } from "@/lib/recommendation";
 import type { ScenarioIntegration } from "@wireops/scenarios";
 
 type ChallengeModality = "slider" | "dnd" | "quiz";
@@ -103,6 +104,12 @@ export function ChallengeView({ modality }: ChallengeViewProps) {
 
   const scenario = useMemo(() => SCENARIOS.find((s) => s.id === id), [id]);
   const scenarioCatalog = useScenarioStore((state) => state.catalog);
+  const completedScenarioIds = useScenarioStore((state) => state.completedScenarioIds);
+  const recommendation = useMemo(
+    () =>
+      debriefState.open && id ? getScenarioRecommendation(completedScenarioIds, id) : null,
+    [debriefState.open, id, completedScenarioIds]
+  );
   const {
     showTargetedHint,
     gateNudgeVisible,
@@ -270,6 +277,15 @@ export function ChallengeView({ modality }: ChallengeViewProps) {
             username={username}
             shareUrl={debriefState.shareUrl}
             reviewLines={reviewLines}
+            recommendation={
+              recommendation
+                ? {
+                    title: recommendation.scenario.title,
+                    reason: recommendation.reasonText,
+                    onGo: () => navigateToScenario(recommendation.scenario),
+                  }
+                : undefined
+            }
             onNextScenario={
               scenario.integration?.connects_to?.length
                 ? () => {

@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { ScenarioCard, ScenarioCategory } from "@wireops/scenarios";
 import {
   ArrowRight,
@@ -6,6 +6,7 @@ import {
   BrainCircuit,
   Check,
   Cloud,
+  Compass,
   GitBranch,
   GripVertical,
   HelpCircle,
@@ -18,6 +19,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useScenarioStore } from "@wireops/core";
+import { getScenarioRecommendation } from "@/lib/recommendation";
+import { trackEvent } from "@/lib/telemetry";
 
 interface ScenarioPickerProps {
   scenarios: ScenarioCard[];
@@ -149,6 +152,20 @@ export const ScenarioPicker = memo(function ScenarioPicker({
 
   const clearedCount = visible.filter((s) => completed.has(s.id)).length;
 
+  // "Continue your journey" strip (PRD 3.2): only once the user has cleared
+  // at least one scenario. Impression tracked once per picker mount.
+  const recommendation = useMemo(
+    () => (clearedCount > 0 ? getScenarioRecommendation(completedIds) : null),
+    [clearedCount, completedIds]
+  );
+  const impressionTracked = useRef(false);
+  useEffect(() => {
+    if (recommendation && !impressionTracked.current) {
+      impressionTracked.current = true;
+      trackEvent("recommendation_shown_home");
+    }
+  }, [recommendation]);
+
   return (
     <div className="dash">
       <div className="dash-head">
@@ -158,6 +175,43 @@ export const ScenarioPicker = memo(function ScenarioPicker({
           {clearedCount > 0 && <b style={{ color: "var(--cyan)" }}>{clearedCount} cleared.</b>}
         </p>
       </div>
+
+      {recommendation && (
+        <div
+          data-testid="picker-recommendation"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            flexWrap: "wrap",
+            marginBottom: 16,
+            padding: "10px 14px",
+            borderRadius: 12,
+            border: "1px solid color-mix(in srgb, var(--cyan) 35%, transparent)",
+            background: "color-mix(in srgb, var(--cyan) 8%, transparent)",
+          }}
+        >
+          <Compass className="h-4 w-4" style={{ color: "var(--cyan)", flexShrink: 0 }} aria-hidden="true" />
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--cyan)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+              Continue your journey
+            </div>
+            <div style={{ fontSize: 13 }}>
+              <b>{recommendation.scenario.title}</b>
+              <span style={{ color: "var(--ink-3)" }}> — {recommendation.reasonText}</span>
+            </div>
+          </div>
+          <button
+            className="cat-chip on"
+            onClick={() => {
+              trackEvent("recommendation_click_home");
+              onSelect(recommendation.scenario);
+            }}
+          >
+            Jump in <ArrowRight className="h-3 w-3" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       <div className="picker-filters">
         <div className="cat-chips">

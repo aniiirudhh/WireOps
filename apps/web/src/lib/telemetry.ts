@@ -56,7 +56,13 @@ export type FunnelEvent =
   | "scenario_start"
   | "validate_attempt"
   | "validate_success"
-  | "tutorial_complete";
+  | "tutorial_complete"
+  // Recommendation surfaces (PRD 3.2): shown = impression (deduped per
+  // surface open), click = click-through. CTR = click / shown per surface.
+  | "recommendation_shown_debrief"
+  | "recommendation_click_debrief"
+  | "recommendation_shown_home"
+  | "recommendation_click_home";
 
 export function trackEvent(event: FunnelEvent) {
   try {

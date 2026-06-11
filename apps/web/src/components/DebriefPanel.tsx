@@ -1,9 +1,10 @@
-import { memo, useCallback, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Compass,
   ExternalLink,
   Share2,
   Building2,
@@ -13,7 +14,15 @@ import {
   Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { trackEvent } from "@/lib/telemetry";
 import type { ScenarioIntegration } from "@wireops/scenarios";
+
+export interface DebriefRecommendation {
+  title: string;
+  /** One-line reason copy from the recommender. */
+  reason: string;
+  onGo: () => void;
+}
 
 interface DebriefPanelProps {
   integration: ScenarioIntegration;
@@ -27,6 +36,8 @@ interface DebriefPanelProps {
   onBackToPicker: () => void;
   /** Compact summary lines of what the user built/answered, shown collapsibly. */
   reviewLines?: string[] | undefined;
+  /** Rule-based "Recommended next" card (PRD 3.2). Button only, never auto-navigates. */
+  recommendation?: DebriefRecommendation | undefined;
 }
 
 function buildShareText(scenarioTitle: string, xpEarned: number, level: string): string {
@@ -44,9 +55,24 @@ export const DebriefPanel = memo(function DebriefPanel({
   onNextScenario,
   onBackToPicker,
   reviewLines,
+  recommendation,
 }: DebriefPanelProps) {
   const shareText = buildShareText(scenarioTitle, xpEarned, level);
   const [reviewOpen, setReviewOpen] = useState(false);
+
+  // Impression telemetry, deduped per debrief open (panel mounts fresh each time).
+  const impressionTracked = useRef(false);
+  useEffect(() => {
+    if (recommendation && !impressionTracked.current) {
+      impressionTracked.current = true;
+      trackEvent("recommendation_shown_debrief");
+    }
+  }, [recommendation]);
+
+  const handleRecommendationGo = useCallback(() => {
+    trackEvent("recommendation_click_debrief");
+    recommendation?.onGo();
+  }, [recommendation]);
 
   const handleShareLinkedIn = useCallback(() => {
     const url = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}&summary=${encodeURIComponent(shareText)}`;
@@ -176,6 +202,30 @@ export const DebriefPanel = memo(function DebriefPanel({
               ))}
             </ul>
           )}
+        </div>
+      )}
+
+      {/* Recommended next (PRD 3.2) */}
+      {recommendation && (
+        <div
+          className="mb-5 rounded-lg border border-fuchsia-400/30 bg-fuchsia-500/10 px-3 py-2.5"
+          data-testid="debrief-recommendation"
+        >
+          <div className="mb-1 flex items-center gap-1.5">
+            <Compass className="h-3.5 w-3.5 text-fuchsia-400" aria-hidden="true" />
+            <span className="text-xs font-semibold text-fuchsia-300">Recommended next</span>
+          </div>
+          <p className="text-sm font-medium text-foreground/90">{recommendation.title}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{recommendation.reason}</p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="mt-2 gap-1.5 border-fuchsia-400/40 text-fuchsia-300 hover:bg-fuchsia-500/10"
+            onClick={handleRecommendationGo}
+          >
+            Start scenario
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
         </div>
       )}
 

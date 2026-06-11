@@ -41,6 +41,12 @@ export {
   type BadgeKind
 } from "./lib/mastery";
 export {
+  recommendNext,
+  type Recommendation,
+  type RecommendationReason,
+  type RecommendInput
+} from "./lib/recommend";
+export {
   acknowledgeDemonstration,
   initialPlayerSessionState,
   isDemoGateActive,
