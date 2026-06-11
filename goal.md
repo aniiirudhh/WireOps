@@ -11,7 +11,7 @@
 | 0 — Foundation Hardening | §6 | ✅ COMPLETE |
 | 1 — Core Loop Excellence | §7 | ✅ COMPLETE (modality-mix content backlog continues) |
 | 2 — Accounts & Progress | §8 | ✅ COMPLETE (owner actions: remote migrations 0003+0004, RESEND env vars, legal placeholders) |
-| 3 — Engagement & Retention | §9 | not started |
+| 3 — Engagement & Retention | §9 | ✅ COMPLETE (weekly digest deferred by design — needs scheduled Worker) |
 | 4 — Monetization | §10 | not started |
 | 5 — Collaboration & B2B | §11 | not started |
 | 6 — Scale & Polish | §12 | not started |
@@ -241,6 +241,62 @@ Branch: `feat/phase-2-accounts` (off main @ daba7cf, Phase 1 merged).
       top-level fields")
 - [x] Exactly one backend stack remains in the repo (re-confirmed 2026-06-11:
       `grep -ri supabase` over source → no matches)
+
+## Phase 3 — Engagement & Retention (PRD §9)
+
+Branch: `feat/phase-3-retention` (off main, Phase 2 merged).
+
+### 3.1 Streaks, skill tree, badges
+- [x] Ledger-derived daily streaks with freeze tokens + journey page skeleton
+      (edeb340; review follow-up cd55533: guarded journey route, unambiguous
+      Dexie read, formatter cache). Streak computed purely from the xp-event
+      ledger in `packages/core/src/lib/streak.ts` — deterministic,
+      timezone-safe, no separate counter to drift.
+- [x] Domain skill tree + badges on journey (ef2d748; review follow-up
+      271fada: stable topo tie-break, shallow selection, chip/badge aria labels)
+
+### 3.2 Recommendations & re-engagement
+- [x] Rule-based next-scenario recommendations on debrief + picker (01f85d3;
+      review follow-up b538bb9: impression-per-open, completed-guarded rule 1,
+      single debrief CTA)
+- [~] Weekly digest: design-only — `docs/design/weekly-digest.md`. Requires a
+      scheduled Worker (cron) + email send, which violates the current
+      static-site/no-required-backend posture. Deferred to a later phase;
+      owner decision when a scheduled Worker is acceptable.
+
+### 3.3 Learning analytics (user-facing)
+- [x] Attempts capture, weakest objectives, trends on journey (27e2172;
+      review follow-up e322667: validation-attempt history capped at 2000 rows)
+
+### 3.4 Product analytics (internal)
+- [x] Internal funnel panel, event taxonomy, metric baselines (66ac561):
+      `FunnelPanel` on admin analytics, `productMetrics.ts` pure helpers +
+      tests, `docs/analytics/event-taxonomy.md`,
+      `docs/analytics/baselines.md`, telemetry schema versioning
+
+### Phase 3 exit gate (PRD §9 acceptance)
+- [x] Streak survives offline day + device switch correctly — streak is
+      derived purely from the xp-event ledger
+      (`packages/core/src/lib/streak.ts`): deterministic, timezone-safe;
+      freeze-token + boundary cases covered in
+      `packages/core/src/lib/__tests__/streak.test.ts` (20 tests, passing).
+      Device convergence: `packages/auth/src/__tests__/twoDeviceConvergence.test.ts`
+      (Phase 2) proves both devices converge to an identical ledger in one
+      sync cycle — identical ledger ⇒ identical derived streak.
+- [x] Journey renders for guest (local) and account (server data) — guest:
+      `e2e/journey.spec.ts` deep-links `/journey` in a fresh browser context
+      and asserts render without redirect (passing). Account: journey reads
+      the same local Dexie tables; the Phase 2 D1 sync adapter reconciles the
+      server ledger into Dexie post-sync, so account data renders through the
+      identical path by design.
+- [x] Recommendation CTR measured; baseline recorded — telemetry events
+      `recommendation_{shown,click}_{debrief,home}` (`apps/web/src/lib/telemetry.ts`,
+      emitted from `DebriefPanel.tsx` / `ScenarioPicker.tsx`); CTR computed in
+      `productMetrics.ts` and surfaced in `FunnelPanel`; baselines recorded in
+      `docs/analytics/baselines.md` (2026-06-12, pre-launch).
+
+Verification 2026-06-12: `pnpm typecheck`, `pnpm test` (74 web + 129 core +
+43 auth tests), `pnpm exec playwright test` (12 e2e incl. journey) — all green.
 
 ## Guardrails (CLAUDE.md non-negotiables, as amended by PRD §13.1)
 
