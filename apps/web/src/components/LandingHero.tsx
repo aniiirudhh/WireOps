@@ -1,4 +1,5 @@
 import { memo, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   ArrowRight,
   Boxes,
@@ -308,7 +309,11 @@ export const LandingHero = memo(function LandingHero({ onGetStarted, onTryDemo }
       </section>
 
       <footer style={{ borderTop: "1px solid var(--line)", padding: "30px 28px", textAlign: "center", fontSize: 12, color: "var(--ink-3)" }}>
-        <div style={{ maxWidth: 1240, margin: "0 auto" }}>WireOps · client-side learning sandbox</div>
+        <div style={{ maxWidth: 1240, margin: "0 auto", display: "flex", flexWrap: "wrap", gap: 16, justifyContent: "center" }}>
+          <span>WireOps · client-side learning sandbox</span>
+          <Link to="/privacy" style={{ color: "inherit" }}>Privacy</Link>
+          <Link to="/terms" style={{ color: "inherit" }}>Terms</Link>
+        </div>
       </footer>
     </main>
   );

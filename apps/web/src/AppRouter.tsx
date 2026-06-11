@@ -7,6 +7,8 @@ import { AdminGuard } from "@/components/AdminGuard";
 import { LandingPage } from "@/pages/LandingPage";
 import { ScenarioPickerPage } from "@/pages/ScenarioPickerPage";
 import { ChallengeView } from "@/pages/ChallengeView";
+import { PrivacyPage } from "@/pages/legal/PrivacyPage";
+import { TermsPage } from "@/pages/legal/TermsPage";
 
 const AdminAnalyticsPage = lazy(() =>
   import("@/pages/AdminAnalyticsPage").then((m) => ({ default: m.AdminAnalyticsPage }))
@@ -95,6 +97,8 @@ export function AppRouter({ onGetStarted, onTryDemo, canRedirectAuthenticated }:
               </AdminGuard>
             }
           />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </ErrorBoundary>
