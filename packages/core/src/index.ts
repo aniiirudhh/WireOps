@@ -26,6 +26,19 @@ export { logger } from "./lib/logger";
 export { computeStreak, dayKeyFor, type StreakOptions, type StreakResult } from "./lib/streak";
 export { useStreak } from "./hooks/useStreak";
 export {
+  buildDomainGraph,
+  topologicalOrder,
+  computeMastery,
+  computeBadges,
+  visibleScenarios,
+  type MasteryScenario,
+  type DomainGraph,
+  type MasterySummary,
+  type DomainGroup,
+  type Badge,
+  type BadgeKind
+} from "./lib/mastery";
+export {
   acknowledgeDemonstration,
   initialPlayerSessionState,
   isDemoGateActive,
