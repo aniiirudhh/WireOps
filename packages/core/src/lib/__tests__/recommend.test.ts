@@ -58,10 +58,19 @@ describe("recommendNext — rule 1: prerequisite (current domain)", () => {
   });
 
   it("never recommends the current scenario itself", () => {
-    // a uncompleted and ready, but it is the current scenario.
+    // a uncompleted and ready, but it is the current scenario. Rule 1 is
+    // skipped (a not completed), so weakest-domain picks the next ready id.
     const rec = recommendNext({ domains, completedIds: [], currentScenarioId: "a" });
     expect(rec?.scenarioId).not.toBe("a");
-    expect(rec).toEqual({ scenarioId: "d", reason: "prerequisite", domainId: "cloud" });
+    expect(rec).toEqual({ scenarioId: "d", reason: "weakest-domain", domainId: "cloud" });
+  });
+
+  it("skips rule 1 when the current scenario is not completed", () => {
+    // current = b (uncompleted): no "prerequisite" claim; falls through to
+    // weakest-domain (mlops at 0% vs cloud at 25%).
+    expect(
+      recommendNext({ domains, completedIds: ["a"], currentScenarioId: "b" })
+    ).toEqual({ scenarioId: "x", reason: "weakest-domain", domainId: "mlops" });
   });
 
   it("ignores hidden scenarios when resolving the current domain", () => {

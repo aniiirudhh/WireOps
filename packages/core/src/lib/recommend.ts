@@ -49,7 +49,9 @@ export function recommendNext({
   const eligible = (id: string) => !completed.has(id) && id !== currentScenarioId;
 
   // Rule 1: prerequisite chain within the current scenario's domain.
-  if (currentScenarioId) {
+  // Only applies when the current scenario was actually completed — otherwise
+  // "prerequisite" would be a lie and we fall through to weakest-domain.
+  if (currentScenarioId && completed.has(currentScenarioId)) {
     const domain = domains.find((d) =>
       visibleScenarios(d.scenarios).some((s) => s.id === currentScenarioId)
     );
@@ -90,6 +92,8 @@ export function recommendNext({
   }
 
   // Rule 3: newest content — last-defined uncompleted scenario anywhere.
+  // Reached when no domain has a readyNext candidate (e.g. prerequisite
+  // cycles leave readyNext empty even though uncompleted scenarios remain).
   for (let d = domains.length - 1; d >= 0; d--) {
     const domain = domains[d] as DomainGroup;
     const visible = visibleScenarios(domain.scenarios);

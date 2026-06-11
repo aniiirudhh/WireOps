@@ -60,10 +60,16 @@ export const DebriefPanel = memo(function DebriefPanel({
   const shareText = buildShareText(scenarioTitle, xpEarned, level);
   const [reviewOpen, setReviewOpen] = useState(false);
 
-  // Impression telemetry, deduped per debrief open (panel mounts fresh each time).
+  // Impression telemetry, deduped per debrief OPEN. The ref resets whenever
+  // the recommendation goes away (debrief closed / no rec), so the dedupe
+  // works whether the panel is unmounted or merely hidden between opens.
   const impressionTracked = useRef(false);
   useEffect(() => {
-    if (recommendation && !impressionTracked.current) {
+    if (!recommendation) {
+      impressionTracked.current = false;
+      return;
+    }
+    if (!impressionTracked.current) {
       impressionTracked.current = true;
       trackEvent("recommendation_shown_debrief");
     }
@@ -266,7 +272,9 @@ export const DebriefPanel = memo(function DebriefPanel({
         >
           Back to Scenarios
         </Button>
-        {onNextScenario && (
+        {/* Legacy next-scenario CTA — suppressed when the recommendation card
+            already offers a destination, so the debrief shows a single CTA. */}
+        {onNextScenario && !recommendation && (
           <Button
             size="sm"
             className="flex-1 gap-1.5 bg-sky-600 hover:bg-sky-500 text-white"

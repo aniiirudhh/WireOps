@@ -158,9 +158,15 @@ export const ScenarioPicker = memo(function ScenarioPicker({
     () => (clearedCount > 0 ? getScenarioRecommendation(completedIds) : null),
     [clearedCount, completedIds]
   );
+  // Dedupe ref resets whenever the recommendation disappears, so the
+  // impression fires once per strip appearance regardless of mount behavior.
   const impressionTracked = useRef(false);
   useEffect(() => {
-    if (recommendation && !impressionTracked.current) {
+    if (!recommendation) {
+      impressionTracked.current = false;
+      return;
+    }
+    if (!impressionTracked.current) {
       impressionTracked.current = true;
       trackEvent("recommendation_shown_home");
     }
