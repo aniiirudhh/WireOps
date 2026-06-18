@@ -42,7 +42,8 @@
 
 ## Open items (must close before Phase 4)
 
-- [ ] Stripe webhook forgery / replay (signature verify + idempotency) — Phase 4
+- [ ] Dodo Payments webhook forgery / replay (Standard-Webhooks HMAC-SHA256 verify of
+      `webhook-id`/`webhook-timestamp`/`webhook-signature` + timestamp window + idempotency on `webhook-id`) — Phase 4
 - [ ] Entitlement bypass: paid scenario definitions must be server-served, never
       bundled — Phase 4 design + CI check
 - [ ] Certificate forgery: HMAC-signed cert IDs, public verification endpoint — Phase 4

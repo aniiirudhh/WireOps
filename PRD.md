@@ -333,9 +333,26 @@ xpEvents) into retention mechanics.
 ### Epics & requirements
 
 **4.1 Billing infrastructure**
-- Stripe (Checkout + Billing portal) — no card data ever touches WireOps.
-- Webhook handler (Pages Function) → `entitlements` table in D1. Idempotent,
-  signature-verified, replay-safe. Grace period on payment failure (7 days).
+- **Dodo Payments** as Merchant of Record (Checkout Sessions + hosted Customer
+  Portal) — no card data ever touches WireOps, and Dodo (not WireOps) is the seller
+  of record, so it remits global sales tax/VAT across 190+ countries. This removes
+  the tax-registration burden a direct-Stripe integration would have imposed.
+- Checkout: server creates a Checkout Session (`product_cart` → `checkout_url`) via
+  the `dodopayments` SDK and redirects; `return_url` lands back in-app. Test mode via
+  `environment: 'test_mode'` (`test.dodopayments.com`) gated by env, live otherwise.
+- Webhook handler (Pages Function) → `entitlements` table in D1. Follows the
+  **Standard Webhooks** spec: HMAC-SHA256 verification of the `webhook-id` /
+  `webhook-timestamp` / `webhook-signature` headers against the dashboard webhook
+  secret; idempotent on `webhook-id`; replay-safe (timestamp window + dedupe table).
+  Tracked events: `subscription.active`, `subscription.renewed`, `subscription.on_hold`,
+  `subscription.cancelled`, `subscription.failed`, `payment.succeeded`, `payment.failed`.
+- Failed renewal moves the subscription to `on_hold` (Dodo has no separate "grace"
+  primitive); WireOps policy keeps the entitlement active for a 7-day grace window
+  during `on_hold`, then revokes. Reactivation is owner/customer-driven via the
+  Customer Portal (Update Payment Method).
+- Subscription management (cancel, plan change, payment method, invoices, license
+  keys) is delegated to the hosted **Customer Portal** (static link or a server-created
+  portal session) — no billing UI built in-app.
 - Entitlement check: server-side on content fetch for paid scenarios; client gate is
   UX only, never security.
 
@@ -353,12 +370,13 @@ xpEvents) into retention mechanics.
 
 **4.4 Security review (mandatory gate)**
 - External-eyes or structured self-review against threat model before launch:
-  webhook forgery, entitlement bypass, cert forgery, IDOR on progress endpoints.
+  Dodo webhook forgery, entitlement bypass, cert forgery, IDOR on progress endpoints.
 - Rate limiting extended to all new endpoints.
 
 ### Acceptance criteria
-- [ ] Stripe test-mode E2E: subscribe → entitlement active → paid scenario loads →
-      cancel → grace → revoked.
+- [ ] Dodo test-mode E2E: checkout session → `subscription.active` webhook →
+      entitlement active → paid scenario loads → cancel/`on_hold` → grace → revoked.
+- [ ] Webhook handler rejects unsigned / bad-signature / replayed payloads (test).
 - [ ] Paid scenario definitions absent from public JS bundle (CI check).
 - [ ] Cert verification URL validates and revokes correctly.
 - [ ] Security review sign-off documented.
@@ -393,7 +411,7 @@ features that make Edu/Team tiers sellable.
 - Live class mode = collab session with instructor as host + "follow me" view.
 
 **5.3 Team features (B2B)**
-- Org entity in D1; seat management tied to Stripe quantity; member invite/removal;
+- Org entity in D1; seat management tied to Dodo subscription quantity; member invite/removal;
   org-level progress reporting (aggregate only by default).
 
 **5.4 Internal admin (real this time)**
@@ -448,7 +466,7 @@ features that make Edu/Team tiers sellable.
 ### 13.3 Testing pyramid (target shape)
 - Unit: engine, stores, resolvers, Functions handlers (Miniflare) — bulk of tests.
 - Integration: sync reconcile, entitlement flows, webhook idempotency.
-- E2E (Playwright): guest loop, account loop, purchase loop (Stripe test), collab
+- E2E (Playwright): guest loop, account loop, purchase loop (Dodo test mode), collab
   smoke (two contexts).
 - Load: DO session soak test before Phase 5 ship.
 
@@ -468,7 +486,7 @@ features that make Edu/Team tiers sellable.
 | 3 | D1/DO platform limits at scale | Low–Med | Medium | Unit-economics doc in Phase 5; adapter boundaries keep storage swappable |
 | 4 | Content quality plateau (engine ≫ content) | Medium | High | Blueprint CI enforcement; failure-rate-driven content reviews (Phase 6) |
 | 5 | Retention mechanics feel gimmicky to senior devs | Medium | Medium | Streaks/badges opt-out; analytics (Journey) positioned as the "serious" hook |
-| 6 | Stripe/webhook bugs cause entitlement drift | Medium | High | Idempotent handlers, reconciliation cron, grace periods, test-mode E2E in CI |
+| 6 | Dodo/webhook bugs cause entitlement drift | Medium | High | Standard-Webhooks signature verify + idempotency on `webhook-id`, reconciliation cron, `on_hold` grace window, test-mode E2E in CI |
 | 7 | Real-time scope balloons (CRDT rabbit hole) | High | Medium | LWW + server ordering, 10-participant cap, explicit "no CRDT until >25" rule |
 | 8 | Compliance gaps once payments + minors (Edu) involved | Medium | High | Phase 2 privacy work front-loaded; Edu consent flow in 5.2; legal review before Edu launch |
 
@@ -502,3 +520,4 @@ features that make Edu/Team tiers sellable.
 | 2026-06-10 | Real-time collab is core (Phase 5, Durable Objects) | Differentiator; owner choice |
 | 2026-06-10 | Free-tier offline guarantee scopes the "local fallback" non-negotiable | Resolves paid-gating contradiction |
 | 2026-06-10 | Server-authoritative XP for accounts; guest XP importable once as `unverified` | Resolves cert-integrity contradiction |
+| 2026-06-19 | Payments provider = **Dodo Payments** (Merchant of Record), replacing direct Stripe (§10.1) | MoR remits global tax/VAT (190+ countries), removing tax-registration burden for a solo operator; hosted checkout + Customer Portal keep card data off WireOps; Standard-Webhooks signing reuses existing HMAC verify patterns |
