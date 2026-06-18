@@ -389,3 +389,50 @@ describe("isEntitled", () => {
     expect(isEntitled(cancelled, now)).toBe(false);
   });
 });
+
+describe("composed lifecycle sequences (what 4.4/4.5 depend on)", () => {
+  it("on_hold then renewed drives grace through the machine and clears it", () => {
+    const active = seedActive();
+    const holdAt = T0 + 5 * 24 * 60 * 60 * 1000;
+    const onHold = mergeEntitlementFromEvent(
+      active,
+      event("subscription.on_hold", { createdAt: holdAt, subscriptionId: SUB_ID }),
+      holdAt
+    ) as EntitlementRow;
+    expect(onHold.status).toBe("on_hold");
+    expect(onHold.grace_until).toBe(holdAt + GRACE_PERIOD_MS);
+    // Within grace: still entitled; past grace: not.
+    expect(isEntitled(onHold, holdAt + 1)).toBe(true);
+    expect(isEntitled(onHold, onHold.grace_until as number)).toBe(false);
+
+    const renewAt = holdAt + 2 * 24 * 60 * 60 * 1000;
+    const renewed = mergeEntitlementFromEvent(
+      onHold,
+      event("subscription.renewed", {
+        createdAt: renewAt,
+        nextBilling: renewAt + 30 * 24 * 60 * 60 * 1000,
+        subscriptionId: SUB_ID,
+      }),
+      renewAt
+    ) as EntitlementRow;
+    expect(renewed.status).toBe("active");
+    expect(renewed.grace_until).toBeNull();
+    expect(isEntitled(renewed, renewAt + 100)).toBe(true);
+  });
+
+  it("cancelled row goes un-entitled once current_period_end lapses", () => {
+    const active = seedActive();
+    const cancelAt = T0 + 10 * 24 * 60 * 60 * 1000;
+    const cancelled = mergeEntitlementFromEvent(
+      active,
+      event("subscription.cancelled", { createdAt: cancelAt, subscriptionId: SUB_ID }),
+      cancelAt
+    ) as EntitlementRow;
+    expect(cancelled.status).toBe("cancelled");
+    expect(cancelled.current_period_end).toBe(PERIOD_END);
+    // Entitled until period end, then not.
+    expect(isEntitled(cancelled, PERIOD_END - 1)).toBe(true);
+    expect(isEntitled(cancelled, PERIOD_END)).toBe(false);
+    expect(isEntitled(cancelled, PERIOD_END + 1)).toBe(false);
+  });
+});

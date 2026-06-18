@@ -134,6 +134,9 @@ export function mergeEntitlementFromEvent(
   }
 
   return {
+    // On creation this is "" — event.data has no reliable email. The caller (4.4
+    // webhook handler) MUST set the real user_id from verified customer context
+    // before upserting this row.
     user_id: prev?.user_id ?? "",
     product,
     tier: prev?.tier ?? DEFAULT_TIER,
