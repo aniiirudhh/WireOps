@@ -68,6 +68,8 @@ function getHeader(
   return null;
 }
 
+// Standard base64 only (padded). Standard Webhooks secrets and v1 signatures are not
+// url-safe, so do not swap in a url-safe decoder.
 function base64ToBytes(b64: string): Uint8Array {
   const binary = atob(b64);
   const bytes = new Uint8Array(binary.length);
@@ -190,6 +192,8 @@ export async function verifyDodoWebhook(
     return { ok: false, reason: "invalid_payload" };
   }
 
+  // Lenient: a verified body whose `data` is missing/non-object still succeeds with
+  // an empty object — downstream (4.4) reads `data` fields defensively.
   const data = isPlainObject(parsed.data) ? parsed.data : {};
   return { ok: true, event: { type: parsed.type, data } };
 }

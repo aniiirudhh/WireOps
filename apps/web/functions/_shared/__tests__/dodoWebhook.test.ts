@@ -212,4 +212,14 @@ describe("verifyDodoWebhook", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe("invalid_payload");
   });
+
+  it("succeeds with empty data when a verified body has a non-object data field", async () => {
+    const body = JSON.stringify({ type: "subscription.active", data: "nope" });
+    const result = await verifyDodoWebhook(await buildValidInput({ body }));
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.event.type).toBe("subscription.active");
+      expect(result.event.data).toEqual({});
+    }
+  });
 });
