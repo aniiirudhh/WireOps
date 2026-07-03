@@ -14,6 +14,10 @@ import { JourneyPage } from "@/pages/JourneyPage";
 const AdminAnalyticsPage = lazy(() =>
   import("@/pages/AdminAnalyticsPage").then((m) => ({ default: m.AdminAnalyticsPage }))
 );
+// Public certificate verification — lazy so it stays out of the initial bundle.
+const CertPage = lazy(() =>
+  import("@/pages/CertPage").then((m) => ({ default: m.CertPage }))
+);
 // Lazy: pulls in @xyflow + d3 (~72 KB gz) — keep out of the initial bundle.
 const CanvasView = lazy(() =>
   import("@/pages/CanvasView").then((m) => ({ default: m.CanvasView }))
@@ -102,6 +106,16 @@ export function AppRouter({ onGetStarted, onTryDemo, canRedirectAuthenticated }:
               guests and authenticated users alike. Guarding it caused deep
               links to redirect before the guest-session mount effect ran. */}
           <Route path="/journey" element={<JourneyPage />} />
+          {/* Public — must NOT sit behind AuthGuard: certificates are shareable
+              and verifiable by anyone with the link. */}
+          <Route
+            path="/cert/:id"
+            element={
+              <Suspense fallback={<div className="flex h-[60vh] items-center justify-center text-muted-foreground">Loading...</div>}>
+                <CertPage />
+              </Suspense>
+            }
+          />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
