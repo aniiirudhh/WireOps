@@ -22,6 +22,8 @@ export {
 } from "./stores/useScenarioStore";
 export { useSessionStore } from "./stores/useSessionStore";
 export { useAuditStore } from "./stores/useAuditStore";
+export { useEntitlementStore, useEntitlement } from "./stores/useEntitlementStore";
+export { deriveEntitlement, FREE_ENTITLEMENT, type ClientEntitlement } from "./lib/entitlement";
 
 export { devSimDb, type XPEventRecord, type SessionRecord, type AuditLogRecord, type AuditAction, type SystemLogEntry, type LogLevel, type ValidationAttemptRecord } from "./lib/db";
 export { computeLearningStats, type LearningStats, type ScenarioAttemptStats, type WeakObjective, type ValidationTrend } from "./lib/learningStats";
