@@ -125,6 +125,13 @@ export function CertPage() {
         const response = await fetch(`/api/cert/${encodeURIComponent(id)}`, {
           headers: { Accept: "application/json" }
         });
+        // 5xx (e.g. 503 when cert verification is unprovisioned) is "service
+        // unavailable", not "certificate invalid" — route it to the error state
+        // rather than rendering a misleading could-not-verify card.
+        if (response.status >= 500) {
+          if (!cancelled) setState({ status: "error" });
+          return;
+        }
         const result = (await response.json()) as CertResult;
         if (!cancelled) setState({ status: "loaded", result });
       } catch {

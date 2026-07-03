@@ -64,9 +64,11 @@ describe("resolveProductId / resolveSubscriptionId", () => {
     expect(resolveSubscriptionId(event)).toBe("sub_42");
   });
 
-  it("defaults product to empty string and subscription to null", () => {
+  it("defaults product and subscription to null when absent", () => {
     const event: DodoWebhookEvent = { type: "subscription.active", data: {} };
-    expect(resolveProductId(event)).toBe("");
+    // Null product makes the handler no-op instead of upserting an
+    // empty-string-keyed entitlement row invisible to the read endpoint.
+    expect(resolveProductId(event)).toBeNull();
     expect(resolveSubscriptionId(event)).toBeNull();
   });
 });

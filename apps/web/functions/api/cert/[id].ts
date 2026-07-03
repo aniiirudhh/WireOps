@@ -1,10 +1,7 @@
-import { json, type Env } from "../../_shared/auth";
+import { json } from "../../_shared/auth";
+import type { CertEnv } from "../../_shared/billingEnv";
 import { isMissingSchemaError } from "../../_shared/progress";
 import { verifyCertSignature } from "../../_shared/cert";
-
-// CERT_SIGNING_SECRET is a Pages secret binding; not present on the shared Env type
-// (which only declares auth/email bindings), so widen it locally for this endpoint.
-type CertEnv = Env & { CERT_SIGNING_SECRET?: string };
 
 const MAX_ID_LENGTH = 128;
 

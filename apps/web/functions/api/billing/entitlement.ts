@@ -1,4 +1,5 @@
-import { json, requireSession, type Env } from "../../_shared/auth";
+import { json, requireSession } from "../../_shared/auth";
+import type { BillingEnv } from "../../_shared/billingEnv";
 import { isEntitled, type EntitlementRow } from "../../_shared/entitlements";
 import { isMissingSchemaError } from "../../_shared/progress";
 
@@ -26,10 +27,6 @@ interface EntitlementResponse {
 }
 
 const FREE_PAYLOAD: EntitlementResponse = { tier: "free", status: "none", entitledUntil: null };
-
-interface BillingEnv extends Env {
-  DODO_PRO_PRODUCT_ID?: string;
-}
 
 async function readEntitlement(env: BillingEnv, email: string): Promise<EntitlementRow | null> {
   const product = env.DODO_PRO_PRODUCT_ID;

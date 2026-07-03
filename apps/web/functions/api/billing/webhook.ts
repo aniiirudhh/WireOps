@@ -13,7 +13,8 @@
 //   6. Missing billing schema (migration 0005) -> 503, never 500.
 
 import { isMissingSchemaError } from "../../_shared/progress";
-import { json, normalizeEmail, type Env } from "../../_shared/auth";
+import { json, normalizeEmail } from "../../_shared/auth";
+import type { BillingEnv } from "../../_shared/billingEnv";
 import { verifyDodoWebhook } from "../../_shared/dodoWebhook";
 import { mergeEntitlementFromEvent, type EntitlementRow } from "../../_shared/entitlements";
 import {
@@ -24,11 +25,6 @@ import {
   resolveSubscriptionId,
   toEntitlementUpsertParams,
 } from "../../_shared/billingWebhookCore";
-
-// Billing env extends the shared auth Env (D1 binding `DB`) with the webhook secret.
-interface BillingEnv extends Env {
-  DODO_WEBHOOK_SECRET?: string;
-}
 
 interface UserRow {
   email: string;
@@ -112,14 +108,20 @@ export async function onRequestPost(context: { request: Request; env: BillingEnv
       .bind(normalizedEmail)
       .first<UserRow>();
     if (!user) {
-      // No-op for an unknown customer (logged, not errored).
-      console.log(`[billing] webhook ${event.type} for unknown customer — ignored`);
+      // No-op for an unknown customer: acknowledged (200) so the provider does
+      // not retry, but nothing is applied.
       return json({ received: true });
     }
     const userId = user.email;
 
     // Step 5 — Load existing entitlement for (user_id, product) and run the state machine.
     const product = resolveProductId(event);
+    if (!product) {
+      // No product on the event: acknowledge without applying. Upserting an
+      // empty-string product would create a row invisible to the entitlement
+      // read (which keys on DODO_PRO_PRODUCT_ID).
+      return json({ received: true });
+    }
     const prevRow = await env.DB.prepare(
       `SELECT user_id, product, tier, status, subscription_id, current_period_end,
               grace_until, source, created_at, updated_at

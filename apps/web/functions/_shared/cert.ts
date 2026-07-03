@@ -3,6 +3,8 @@
 // never node:crypto. Every input is injected (secret + fields): no env reads, no
 // Date.now(), so the module is fully deterministic and unit-testable with vitest.
 
+import { constantTimeEquals } from "./dodoWebhook";
+
 const CERT_ID_PREFIX = "cert_";
 
 interface CertFields {
@@ -50,17 +52,12 @@ async function hmacSha256Hex(secret: string, message: string) {
   return toHex(new Uint8Array(signature));
 }
 
-// Constant-time string compare (mirrors the XOR-accumulate pattern used for the
-// Dodo webhook signature check). Always walks the full length of both inputs and
-// folds a length mismatch into the result so neither timing nor early-return
-// leaks how much of a forged value matched.
+// Constant-time string compare, delegating to the single shared byte-level
+// implementation in dodoWebhook.ts. Cert ids are ASCII hex, so encoding to
+// UTF-8 bytes preserves a 1:1 char/byte mapping. Length is not secret.
+const certTextEncoder = new TextEncoder();
 function constantTimeEqual(a: string, b: string) {
-  let diff = a.length ^ b.length;
-  const max = Math.max(a.length, b.length);
-  for (let i = 0; i < max; i += 1) {
-    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
-  }
-  return diff === 0;
+  return constantTimeEquals(certTextEncoder.encode(a), certTextEncoder.encode(b));
 }
 
 // Deterministic certificate id = cert_ + HMAC-SHA256(secret, "userId.trackId.issuedAt").

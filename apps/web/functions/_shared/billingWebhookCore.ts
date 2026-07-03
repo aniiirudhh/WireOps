@@ -37,10 +37,11 @@ export function resolveCustomerEmail(event: DodoWebhookEvent): string | null {
 }
 
 // Resolve the provider product id used as the `product` half of the
-// entitlements composite PK. Tolerant of missing keys.
-export function resolveProductId(event: DodoWebhookEvent): string {
+// entitlements composite PK. Null when absent — the handler must no-op rather
+// than upsert a row keyed on an empty-string product.
+export function resolveProductId(event: DodoWebhookEvent): string | null {
   const data = event.data ?? {};
-  return nonEmptyString((data as Record<string, unknown>).product_id) ?? "";
+  return nonEmptyString((data as Record<string, unknown>).product_id);
 }
 
 // Resolve the subscription id recorded alongside the dedupe row (nullable).

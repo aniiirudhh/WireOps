@@ -2,21 +2,13 @@ import {
   checkActionRateLimit,
   isAllowedOrigin,
   json,
-  requireSession,
-  type Env
+  requireSession
 } from "../../_shared/auth";
+import type { BillingEnv } from "../../_shared/billingEnv";
 import { createCheckoutSession } from "../../_shared/dodoClient";
 
 const POST_RATE_LIMIT_MAX = 10;
 const POST_RATE_LIMIT_WINDOW_MINUTES = 10;
-
-// Billing-specific bindings layered onto the base auth Env. All optional so the
-// endpoint can detect an unprovisioned billing backend and degrade gracefully.
-interface BillingEnv extends Env {
-  DODO_PAYMENTS_API_KEY?: string;
-  DODO_PRO_PRODUCT_ID?: string;
-  DODO_ENV?: string;
-}
 
 // Safe in-app return path the customer lands on after Dodo checkout completes.
 function buildReturnUrl(request: Request): string {
@@ -50,7 +42,7 @@ export async function onRequestPost(context: { request: Request; env: BillingEnv
   // shape so the client falls back to "billing unavailable" instead of erroring.
   if (!env.DODO_PAYMENTS_API_KEY || !env.DODO_PRO_PRODUCT_ID) {
     return json(
-      { ok: false, success: false, message: "billing_disabled" },
+      { ok: false, success: false, message: "billing backend not provisioned" },
       { status: 503 }
     );
   }

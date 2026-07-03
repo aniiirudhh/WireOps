@@ -88,8 +88,9 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 // Constant-time comparison over equal-length byte arrays. Unequal length is an
-// immediate (non-leaking) false — lengths are not secret.
-function constantTimeEquals(a: Uint8Array, b: Uint8Array): boolean {
+// immediate (non-leaking) false — lengths are not secret. Exported as the single
+// shared implementation (cert signature verification reuses it).
+export function constantTimeEquals(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i += 1) {
