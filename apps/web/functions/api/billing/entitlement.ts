@@ -64,10 +64,17 @@ export async function onRequestGet(context: { request: Request; env: BillingEnv 
   try {
     const row = await readEntitlement(context.env, session.email);
     const entitled = isEntitled(row, Date.now());
+    // Status-aware horizon: during an on_hold grace window current_period_end is
+    // typically already in the past, so reporting it would make the client's
+    // stale-cache guard (deriveEntitlement) downgrade a still-entitled user.
+    const entitledUntil =
+      row?.status === "on_hold"
+        ? row.grace_until
+        : row?.current_period_end ?? row?.grace_until ?? null;
     const payload: EntitlementResponse = {
       tier: entitled ? "pro" : "free",
       status: row?.status ?? "none",
-      entitledUntil: row?.current_period_end ?? row?.grace_until ?? null
+      entitledUntil
     };
     return json({ ok: true, data: payload });
   } catch (error) {
