@@ -54,7 +54,7 @@ export function AppRouter({ onGetStarted, onTryDemo, canRedirectAuthenticated }:
             path="/scenarios"
             element={
               <AuthGuard>
-                <ScenarioPickerPage />
+                <ScenarioPickerPage onRequestSignIn={onGetStarted} />
               </AuthGuard>
             }
           />

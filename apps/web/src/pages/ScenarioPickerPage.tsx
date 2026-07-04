@@ -6,7 +6,12 @@ const ScenarioPicker = lazy(() =>
   import("@/components/ScenarioPicker").then((m) => ({ default: m.ScenarioPicker }))
 );
 
-export function ScenarioPickerPage() {
+interface ScenarioPickerPageProps {
+  /** Opens the existing auth flow; used by the pro upgrade dialog for guests. */
+  onRequestSignIn?: () => void;
+}
+
+export function ScenarioPickerPage({ onRequestSignIn }: ScenarioPickerPageProps) {
   const { navigateToScenario } = useScenarioNavigation();
 
   return (
@@ -15,6 +20,7 @@ export function ScenarioPickerPage() {
         scenarios={SCENARIOS}
         categories={scenarioCategories}
         onSelect={navigateToScenario}
+        {...(onRequestSignIn && { onRequestSignIn })}
       />
     </Suspense>
   );
