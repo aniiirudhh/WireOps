@@ -36,6 +36,9 @@ jobs:
       - name: Bundle budget
         run: node scripts/check-bundle-budget.mjs
 
+      - name: Pro content absent from client bundle
+        run: node scripts/check-pro-bundle.mjs
+
       - name: Security headers
         run: node scripts/check-security-headers.mjs
 
