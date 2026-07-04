@@ -18,6 +18,7 @@ import {
   getScenarioObjectiveFeedback,
   getScenarioObjectiveResolver,
   hasRegisteredScenarioDefinitions,
+  mergeScenarioDefinitions,
   registerScenarioDefinitions,
   type ScenarioRegistration
 } from "./scenarioRegistry";
@@ -26,6 +27,16 @@ export function registerScenarios(cards: ScenarioRegistration[]): void {
   const { total, ids } = registerScenarioDefinitions(cards);
   useScenarioStore.setState({ catalog: cloneScenarioCatalog() });
   logger.info("registerScenarios", "Catalog populated", { total, ids });
+}
+
+// Runtime-additive registration for server-served (pro) definitions. MERGES
+// into the existing registry — never call registerScenarios() for post-startup
+// content, because it REPLACES the whole catalog and would drop every free
+// scenario registered by "@wireops/scenarios" at startup.
+export function registerAdditionalScenarios(cards: ScenarioRegistration[]): void {
+  const { total, ids } = mergeScenarioDefinitions(cards);
+  useScenarioStore.setState({ catalog: cloneScenarioCatalog() });
+  logger.info("registerAdditionalScenarios", "Catalog merged", { total, ids });
 }
 
 export function assertScenarioCatalogReady(): void {

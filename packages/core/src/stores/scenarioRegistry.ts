@@ -1,4 +1,5 @@
 import {
+  appendScenarioIds,
   registerScenarioIds,
   type ObjectiveContext,
   type ObjectiveResolverFn,
@@ -193,6 +194,62 @@ export function registerScenarioDefinitions(
         )
         .map((registration) => [registration.id, registration.feedback])
     )
+  };
+
+  return {
+    total: registrySnapshot.scenarioCatalog.size,
+    ids: [...registrySnapshot.scenarioIds]
+  };
+}
+
+// Additive registration for runtime-fetched (pro) content. Unlike
+// registerScenarioDefinitions this MERGES into the current snapshot instead of
+// replacing it — the startup catalog of free scenarios is preserved. A new
+// snapshot object is built from the existing maps plus the new entries; the
+// previous snapshot is never mutated.
+export function mergeScenarioDefinitions(
+  registrations: ScenarioRegistration[]
+): { total: number; ids: ScenarioId[] } {
+  const normalized = registrations.map(normalizeScenarioRegistration);
+  appendScenarioIds(normalized.map((registration) => registration.id));
+
+  const existingIds = new Set(registrySnapshot.scenarioIds);
+  const scenarioIds = [
+    ...registrySnapshot.scenarioIds,
+    ...normalized
+      .map((registration) => registration.id)
+      .filter((id) => !existingIds.has(id))
+  ];
+
+  const scenarioCatalog = new Map(registrySnapshot.scenarioCatalog);
+  const objectiveResolvers = new Map(registrySnapshot.objectiveResolvers);
+  const feedbackCatalog = new Map(registrySnapshot.feedbackCatalog);
+
+  for (const registration of normalized) {
+    if (registration.successCriteria !== undefined) {
+      scenarioCatalog.set(registration.id, {
+        id: registration.id,
+        title: registration.title,
+        xpReward: registration.xpReward,
+        objectives: cloneScenarioObjectives(registration.objectives),
+        hints: cloneScenarioHints(registration.hints),
+        successCriteria: registration.successCriteria,
+        ...(registration.hidden !== undefined ? { hidden: registration.hidden } : {})
+      });
+    }
+    if (registration.objectiveResolver !== undefined) {
+      objectiveResolvers.set(registration.id, registration.objectiveResolver);
+    }
+    if (registration.feedback !== undefined) {
+      feedbackCatalog.set(registration.id, registration.feedback);
+    }
+  }
+
+  registrySnapshot = {
+    scenarioIds,
+    scenarioCatalog,
+    objectiveResolvers,
+    feedbackCatalog
   };
 
   return {

@@ -18,8 +18,10 @@ export { useProgressStore } from "./stores/useProgressStore";
 export {
   useScenarioStore,
   registerScenarios,
+  registerAdditionalScenarios,
   assertScenarioCatalogReady
 } from "./stores/useScenarioStore";
+export { type ScenarioRegistration } from "./stores/scenarioRegistry";
 export { useSessionStore } from "./stores/useSessionStore";
 export { useAuditStore } from "./stores/useAuditStore";
 export { useEntitlementStore, useEntitlement } from "./stores/useEntitlementStore";

@@ -102,6 +102,12 @@ export interface ScenarioCard {
   scene: ScenePayload | ChallengePayload;
   category: string;
   modality?: "canvas" | "slider" | "dnd" | "quiz";
+  // Content tier. Absent means "free". Pro cards may ship METADATA in the
+  // bundle (id, title, description, category, modality, tier) so the picker can
+  // render locked cards, but their DEFINITION (scene, successCriteria,
+  // objectives, hints, resolver config) is served only by /api/content/[id]
+  // behind a server-side entitlement check. See docs/design/paid-content-split.md.
+  tier?: "free" | "pro";
   hidden?: boolean;
   // Optional during migration — will become required once legacy store code is deleted
   successCriteria?: ScenarioSuccessCriteria;

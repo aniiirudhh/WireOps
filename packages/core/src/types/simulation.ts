@@ -33,6 +33,15 @@ export function registerScenarioIds(ids: string[]): void {
   }
 }
 
+// Additive variant for runtime registration (server-served pro content):
+// unlike registerScenarioIds it does NOT clear the existing set, so free
+// scenario ids registered at startup stay valid.
+export function appendScenarioIds(ids: string[]): void {
+  for (const id of ids) {
+    _registeredScenarioIds.add(id);
+  }
+}
+
 export type ScenarioId = string;
 
 export function isScenarioId(value: string | null | undefined): value is ScenarioId {

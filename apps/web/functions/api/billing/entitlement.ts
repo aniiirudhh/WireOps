@@ -1,6 +1,7 @@
 import { json, requireSession } from "../../_shared/auth";
 import type { BillingEnv } from "../../_shared/billingEnv";
-import { isEntitled, type EntitlementRow } from "../../_shared/entitlements";
+import { readEntitlementRow } from "../../_shared/entitlementDb";
+import { isEntitled } from "../../_shared/entitlements";
 import { isMissingSchemaError } from "../../_shared/progress";
 
 // Task 4.5 — entitlement READ endpoint (GET, server-authoritative).
@@ -28,28 +29,6 @@ interface EntitlementResponse {
 
 const FREE_PAYLOAD: EntitlementResponse = { tier: "free", status: "none", entitledUntil: null };
 
-async function readEntitlement(env: BillingEnv, email: string): Promise<EntitlementRow | null> {
-  const product = env.DODO_PRO_PRODUCT_ID;
-  // Prefer the configured pro product; otherwise match the most recently updated
-  // row for the user so a single-product deployment still resolves correctly.
-  const row = product
-    ? await env.DB.prepare(
-        `SELECT user_id, product, tier, status, subscription_id, current_period_end,
-                grace_until, source, created_at, updated_at
-         FROM entitlements WHERE user_id = ?1 AND product = ?2`
-      )
-        .bind(email, product)
-        .first<EntitlementRow>()
-    : await env.DB.prepare(
-        `SELECT user_id, product, tier, status, subscription_id, current_period_end,
-                grace_until, source, created_at, updated_at
-         FROM entitlements WHERE user_id = ?1 ORDER BY updated_at DESC LIMIT 1`
-      )
-        .bind(email)
-        .first<EntitlementRow>();
-  return row ?? null;
-}
-
 export async function onRequestGet(context: { request: Request; env: BillingEnv }) {
   // No session -> the user is a guest. Return free (200), never 401: the client
   // always wants a tier answer and the app must work unauthenticated.
@@ -59,7 +38,8 @@ export async function onRequestGet(context: { request: Request; env: BillingEnv 
   }
 
   try {
-    const row = await readEntitlement(context.env, session.email);
+    // Shared D1 read (also used by api/content/[id].ts) — see _shared/entitlementDb.ts.
+    const row = await readEntitlementRow(context.env, session.email);
     const entitled = isEntitled(row, Date.now());
     // Status-aware horizon: during an on_hold grace window current_period_end is
     // typically already in the past, so reporting it would make the client's
