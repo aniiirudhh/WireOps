@@ -22,7 +22,7 @@ export const PRO_SCENARIO_INDEX: readonly ProScenarioMeta[] = [
     id: "pro-demo-multi-region-failover",
     title: "Multi-Region Failover",
     description:
-      "Design an active-passive multi-region architecture that survives a full regional outage. Pro scenario — definition is served after entitlement verification.",
+      "Design an active-passive multi-region architecture that survives a full regional outage without dropping traffic.",
     category: "cloud",
     modality: "canvas",
     tier: "pro"
