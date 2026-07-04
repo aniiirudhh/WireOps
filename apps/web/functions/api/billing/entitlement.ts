@@ -1,4 +1,4 @@
-import { json, requireSession } from "../../_shared/auth";
+import { checkActionRateLimit, json, requireSession } from "../../_shared/auth";
 import type { BillingEnv } from "../../_shared/billingEnv";
 import { readEntitlementRow } from "../../_shared/entitlementDb";
 import { isEntitled } from "../../_shared/entitlements";
@@ -35,6 +35,18 @@ export async function onRequestGet(context: { request: Request; env: BillingEnv 
   const session = await requireSession(context);
   if (!session.ok) {
     return json({ ok: true, data: FREE_PAYLOAD });
+  }
+
+  // Rate limit sessioned reads (PRD 4.4: all new endpoints). Generous — the
+  // client refreshes once per mount plus post-checkout.
+  const limit = await checkActionRateLimit(
+    context.env,
+    `billing-entitlement:${session.email}`,
+    60,
+    10
+  );
+  if (!limit.ok) {
+    return json({ ok: false, message: limit.message }, { status: 429 });
   }
 
   try {

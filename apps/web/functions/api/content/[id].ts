@@ -1,4 +1,4 @@
-import { json, requireSession } from "../../_shared/auth";
+import { checkActionRateLimit, json, requireSession } from "../../_shared/auth";
 import type { BillingEnv } from "../../_shared/billingEnv";
 import { readEntitlementRow } from "../../_shared/entitlementDb";
 import { isEntitled } from "../../_shared/entitlements";
@@ -26,6 +26,20 @@ export async function onRequestGet(context: {
   params: { id?: string };
 }) {
   const session = await requireSession(context);
+
+  // Rate limit sessioned callers (PRD 4.4: all new endpoints). Unauthenticated
+  // requests fall through to the 401 branch without any rate-limit D1 work.
+  if (session.ok) {
+    const limit = await checkActionRateLimit(
+      context.env,
+      `pro-content:${session.email}`,
+      60,
+      10
+    );
+    if (!limit.ok) {
+      return json({ ok: false, message: limit.message }, { status: 429 });
+    }
+  }
 
   let entitlement: EntitlementCheck = "not-entitled";
   if (session.ok) {
