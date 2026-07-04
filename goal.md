@@ -12,7 +12,7 @@
 | 1 — Core Loop Excellence | §7 | ✅ COMPLETE (modality-mix content backlog continues) |
 | 2 — Accounts & Progress | §8 | ✅ COMPLETE (owner actions: remote migrations 0003+0004, RESEND env vars, legal placeholders) |
 | 3 — Engagement & Retention | §9 | ✅ COMPLETE (weekly digest deferred by design — needs scheduled Worker) |
-| 4 — Monetization | §10 | not started |
+| 4 — Monetization | §10 | ✅ COMPLETE (owner actions: Dodo provisioning + migration 0005 remote; live purchase E2E pends Dodo test keys) |
 | 5 — Collaboration & B2B | §11 | not started |
 | 6 — Scale & Polish | §12 | not started |
 
@@ -297,6 +297,75 @@ Branch: `feat/phase-3-retention` (off main, Phase 2 merged).
 
 Verification 2026-06-12: `pnpm typecheck`, `pnpm test` (74 web + 129 core +
 43 auth tests), `pnpm exec playwright test` (12 e2e incl. journey) — all green.
+
+## Phase 4 — Monetization (PRD §10)
+
+Provider: **Dodo Payments** (Merchant of Record) replacing direct Stripe —
+decision log 2026-06-19, replan commit `cb208cf`, design docs
+`docs/plans/phase-4-monetization.md` + `docs/design/paid-content-split.md`.
+
+### 4.1 Billing infrastructure
+- [x] Billing schema migration `0005_billing.sql` (entitlements,
+      billing_webhook_events dedupe, certificates) — `af26121`, applied local
+- [x] Standard-Webhooks verifier (HMAC-SHA256, constant-time, ±5 min window;
+      18 unit tests) — `79d2d74`, `2cd8116`
+- [x] Entitlement state machine (newest-wins, idempotent, on_hold 7-day grace;
+      29 unit tests incl. composed lifecycle sequences) — `3744c61`, `58eddb9`
+- [x] Checkout endpoint `POST /api/billing/checkout` (Dodo Checkout Sessions,
+      degrade 503 when unprovisioned) — `671bcee`
+- [x] Webhook handler `POST /api/billing/webhook` (verify → dedupe-gate →
+      resolve user → merge → upsert; unknown customer/product no-op) — `7bd4387`
+- [x] Entitlement read `GET /api/billing/entitlement` + client UX-gate store
+      (guest/missing-schema → free 200, status-aware entitledUntil) —
+      `6a4761c`, `6c57189`
+- [x] Surface convergence (shared BillingEnv, single constant-time compare,
+      envelope register) — `c81cf6e`
+
+### 4.2 Paid content packaging
+- [x] Tier split: definitions server-only in `functions/content/*`, locked-card
+      metadata in `proIndex.ts`; additive merge registration preserves the free
+      catalog — `b276ce2` (design `24a90ed`)
+- [x] Fail-closed `GET /api/content/[id]` (401/503/403/404 ordered so the pro
+      catalog cannot be probed)
+- [x] CI bundle-leak gate `scripts/check-pro-bundle.mjs` (detection proven:
+      induced leak fails exit 1) — `34715ef`
+
+### 4.3 Certificates
+- [x] HMAC-signed cert ids + public verify `GET /api/cert/[id]` (forged →404,
+      revoked surfaced, holder masked) + unguarded `/cert/:id` page — `6135b86`
+- [ ] Issuance wiring on verified track completion — follows with track
+      completion flow (signing/verify path complete; see phase-4-review.md §3)
+
+### 4.4 Security review (gate) + UX
+- [x] Rate-limit sweep: per-user content/entitlement, per-IP public cert;
+      webhook exclusion documented — `462cb46`
+- [x] Security self-review, all five threat-model Phase 4 gate items CLOSED —
+      `e5496b5` (`docs/security/phase-4-review.md`)
+- [x] Upgrade UX: locked pro cards, UpgradeDialog → Dodo checkout redirect
+      (https-only), Customer Portal link in AccountPanel, entitlement refresh
+      on mount + `?upgraded=1` return — `0ac3381`, `b8f31f6`, `5c08816`,
+      `90478b6`, `20b9bab`
+
+### Acceptance criteria (PRD §10)
+- [x] Webhook rejects unsigned / bad-signature / replayed payloads (unit tests)
+- [x] Pro definitions absent from public JS bundle (CI gate, detection proven)
+- [x] Cert verification URL validates and revokes correctly (unit + endpoint)
+- [x] Security review sign-off documented (phase-4-review.md)
+- [ ] Dodo test-mode purchase E2E (checkout → active → pro loads → cancel →
+      grace → revoked) — every leg unit/integration-tested; the live loop
+      needs OWNER Dodo provisioning below
+
+Verification 2026-07-04: `pnpm typecheck` (8/8), `pnpm test` (43 auth + 145
+core + 198 web + 8 scenarios), `pnpm build`, bundle budget + pro-leak gates,
+wrangler functions build, `pnpm test:e2e` (12/12) — all green.
+
+**OWNER ACTIONS (Phase 4):** create Dodo merchant account + Pro subscription
+product; set Pages env `DODO_PAYMENTS_API_KEY`, `DODO_WEBHOOK_SECRET`,
+`DODO_PRO_PRODUCT_ID`, `DODO_ENV` (test_mode until go-live),
+`CERT_SIGNING_SECRET`, build var `VITE_DODO_BUSINESS_ID`; register webhook
+endpoint `/api/billing/webhook` in the Dodo dashboard; apply migration remote:
+`wrangler d1 migrations apply wireops-db --remote`. Until then every billing
+surface degrades gracefully and the free app is unaffected.
 
 ## Guardrails (CLAUDE.md non-negotiables, as amended by PRD §13.1)
 
