@@ -1,7 +1,7 @@
 # WireOps Threat Model
 
 > PRD section 6, epic 0.3. Hard gate: must be reviewed/refreshed before Phase 4
-> (payments) ships. Last updated: 2026-06-10.
+> (payments) ships. Last updated: 2026-07-04 (Phase 4 gate review).
 
 ## System overview
 
@@ -42,13 +42,13 @@
 
 ## Open items (must close before Phase 4)
 
-- [ ] Dodo Payments webhook forgery / replay (Standard-Webhooks HMAC-SHA256 verify of
-      `webhook-id`/`webhook-timestamp`/`webhook-signature` + timestamp window + idempotency on `webhook-id`) — Phase 4
-- [ ] Entitlement bypass: paid scenario definitions must be server-served, never
-      bundled — Phase 4 design + CI check
-- [ ] Certificate forgery: HMAC-signed cert IDs, public verification endpoint — Phase 4
-- [ ] IDOR on progress endpoints once server progress exists — Phase 2
-- [ ] GDPR deletion flow (purge users/sessions/codes/audit rows by email) — Phase 2
+- [x] Dodo Payments webhook forgery / replay (Standard-Webhooks HMAC-SHA256 verify of
+      `webhook-id`/`webhook-timestamp`/`webhook-signature` + timestamp window + idempotency on `webhook-id`) — CLOSED 2026-07-04, see docs/security/phase-4-review.md item 1
+- [x] Entitlement bypass: paid scenario definitions must be server-served, never
+      bundled — CLOSED 2026-07-04: functions/content split + check-pro-bundle.mjs CI gate, see phase-4-review.md item 2
+- [x] Certificate forgery: HMAC-signed cert IDs, public verification endpoint — CLOSED 2026-07-04, see phase-4-review.md item 3
+- [x] IDOR on progress endpoints once server progress exists — CLOSED in Phase 2 (session-email keying, server-authoritative sync); re-verified for billing endpoints in phase-4-review.md item 4
+- [x] GDPR deletion flow (purge users/sessions/codes/audit rows by email) — CLOSED in Phase 2 (delete-account batch purge + scripts/verify-deletion-purge.mjs)
 - [ ] Edu/minor consent flow — Phase 5
 
 ## Review cadence
