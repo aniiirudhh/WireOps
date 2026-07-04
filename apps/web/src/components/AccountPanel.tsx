@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, Laptop, LogOut, ShieldAlert, Trash2 } from "lucide-react";
+import { CreditCard, Download, ExternalLink, Laptop, LogOut, ShieldAlert, Trash2 } from "lucide-react";
 import { getAuthAdapter, type SessionInfo } from "@wireops/auth";
+import { useAuthStore } from "@wireops/core";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { buildDodoPortalUrl } from "@/lib/billing";
+
+// Dodo Customer Portal static login URL. Hidden entirely when the business id
+// env var is not provisioned.
+const DODO_PORTAL_URL = buildDodoPortalUrl(
+  import.meta.env.PROD,
+  (import.meta.env.VITE_DODO_BUSINESS_ID as string | undefined) ?? ""
+);
 
 interface AccountPanelProps {
   open: boolean;
@@ -23,6 +32,10 @@ function formatTimestamp(value: string | null) {
  * when the backend is unavailable — guest/offline play is never blocked.
  */
 export function AccountPanel({ open, onClose, onLoggedOut }: AccountPanelProps) {
+  // Billing is a real-account feature: guests have no backend subscription.
+  const username = useAuthStore((state) => state.username);
+  const showBilling = DODO_PORTAL_URL !== null && username !== "guest";
+
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [sessionsAvailable, setSessionsAvailable] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -157,6 +170,21 @@ export function AccountPanel({ open, onClose, onLoggedOut }: AccountPanelProps) 
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" /> Log out everywhere else
           </button>
         </section>
+
+        {showBilling && DODO_PORTAL_URL && (
+          <section aria-label="Billing" className="mt-4 space-y-2">
+            <h3 className="text-sm font-medium text-foreground">Billing</h3>
+            <a
+              className="chip ghost"
+              href={DODO_PORTAL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <CreditCard className="h-3.5 w-3.5" aria-hidden="true" /> Manage billing
+              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            </a>
+          </section>
+        )}
 
         <section aria-label="Your data" className="mt-4 space-y-2">
           <h3 className="text-sm font-medium text-foreground">Your data</h3>

@@ -1,3 +1,6 @@
+import { useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useEntitlementStore } from "@wireops/core";
 import { BadgeGrid } from "@/components/BadgeGrid";
 import { LearningStatsCard } from "@/components/LearningStatsCard";
 import { SkillTree } from "@/components/SkillTree";
@@ -9,6 +12,19 @@ import { StreakCard } from "@/components/StreakCard";
  * learning analytics derived from locally persisted validation attempts.
  */
 export function JourneyPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Post-checkout return (Task 4.8): Dodo redirects to /journey?upgraded=1.
+  // Re-derive the UX entitlement from the server, then strip the param so a
+  // refresh or share does not re-trigger it. UX only — never grants access.
+  useEffect(() => {
+    if (searchParams.get("upgraded") !== "1") return;
+    void useEntitlementStore.getState().refresh();
+    const next = new URLSearchParams(searchParams);
+    next.delete("upgraded");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
   return (
     <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-10">
       <div>
